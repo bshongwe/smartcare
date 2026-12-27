@@ -35,6 +35,14 @@ def get_current_user(request: Request) -> dict[str, Any]:
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    expected_client = "mobile" if is_bearer else "web"
+    if user["client_type"] != expected_client:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid session for this authentication method.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     if not is_bearer and request.method not in {"GET", "HEAD", "OPTIONS"}:
         cookie = request.cookies.get("smartcare_csrf", "")
         header = request.headers.get("X-CSRF-Token", "")
