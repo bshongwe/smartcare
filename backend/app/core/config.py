@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +10,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     database_url: str | None = None
     db_connect_timeout_seconds: int = 5
+    auth_rate_limit_secret: SecretStr | None = None
+    email_delivery_mode: str = "console"
+    api_base_url: str = "http://localhost:8000"
 
     model_config = SettingsConfigDict(
         env_file=".env",
