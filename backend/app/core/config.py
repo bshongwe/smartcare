@@ -12,7 +12,6 @@ class Settings(BaseSettings):
     db_connect_timeout_seconds: int = 5
     auth_rate_limit_secret: SecretStr | None = None
     email_delivery_mode: str = "console"
-    public_app_url: str = "http://localhost:5173"
     api_base_url: str = "http://localhost:8000"
 
     model_config = SettingsConfigDict(
