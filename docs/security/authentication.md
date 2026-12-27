@@ -72,8 +72,10 @@ by public registration.
 
 - Do not include passwords, raw tokens, or secrets in audit metadata.
 - Login and registration responses avoid disclosing whether an account exists.
-- Apply request-size limits, TLS, strict origin/CORS configuration, CSRF
-  protection, and appropriate deployment proxy settings.
+- Apply request-size limits, TLS, explicit origin/CORS validation, CSRF
+  protection, and appropriate deployment proxy settings before production.
+  Origin validation and CORS policy are deployment prerequisites, not yet
+  implemented by this API milestone.
 - Trust client IP headers only when configured behind a trusted proxy.
 - Keep clinical authorisation separate from platform administration.
 - All demonstration accounts and records must be synthetic.
