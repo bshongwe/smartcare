@@ -230,3 +230,52 @@ def test_web_logout_requires_matching_csrf_and_revokes_session(monkeypatch):
 
     assert response.status_code == 204
     assert len(revoked) == 1
+
+
+def test_login_is_throttled_before_password_authentication(monkeypatch):
+    authenticated = []
+    monkeypatch.setattr(
+        identity_router,
+        "consume_login_rate_limit",
+        lambda **kwargs: True,
+    )
+    monkeypatch.setattr(
+        identity_router,
+        "authenticate_user",
+        lambda **kwargs: authenticated.append(True),
+    )
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "person@example.com",
+            "password": "A sufficiently long password 2026",
+            "client_type": "mobile",
+        },
+    )
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "900"
+    assert authenticated == []
+
+
+def test_web_logout_rejects_missing_csrf_header(monkeypatch):
+    monkeypatch.setattr(
+        "backend.app.identity.dependencies.get_session_user",
+        lambda token: {
+            "session_id": uuid4(),
+            "user_id": uuid4(),
+            "client_type": "web",
+            "csrf_token_hash": b"expected-digest",
+            "email": "person@example.com",
+            "display_name": "Demo Person",
+        },
+    )
+    client.cookies.set("smartcare_session", "web-session-token")
+    client.cookies.set("smartcare_csrf", "csrf-token")
+    try:
+        response = client.post("/api/v1/auth/logout")
+    finally:
+        client.cookies.clear()
+
+    assert response.status_code == 403
