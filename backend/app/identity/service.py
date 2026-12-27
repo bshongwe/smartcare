@@ -168,9 +168,18 @@ def get_login_user(email: str) -> dict[str, Any] | None:
     }
 
 
+_DUMMY_PASSWORD_HASH = (
+    "$argon2id$v=19$m=65536,t=3,p=2$u9KKmRVjUkeKHmaV07tbgg$"
+    "CYmGx2kaItlA1Tsy5pTZSVYwjxy8QdhxkMWqnnWtbaw"
+)
+
+
 def authenticate_user(*, email: str, password: str) -> dict[str, Any] | None:
     user = get_login_user(email)
-    if user is None or not verify_password(password, user["password_hash"]):
+    if user is None:
+        verify_password(password, _DUMMY_PASSWORD_HASH)
+        return None
+    if not verify_password(password, user["password_hash"]):
         return None
     if user["status"] != "active" or user["email_verified_at"] is None:
         return None
