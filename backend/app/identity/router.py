@@ -1,11 +1,13 @@
 import logging
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from backend.app.core.config import get_settings
 from backend.app.identity.dependencies import get_current_user
 from backend.app.identity.email_delivery import (
     EmailDelivery,
+    EmailDeliveryError,
     get_email_delivery,
 )
 from backend.app.identity.schemas import (
@@ -45,7 +47,7 @@ def register(
             password=payload.password,
             display_name=payload.display_name,
         )
-    except Exception:
+    except (psycopg.Error, RuntimeError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Registration service is unavailable.",
@@ -58,7 +60,7 @@ def register(
                 display_name=payload.display_name,
                 token=token,
             )
-        except Exception:
+        except EmailDeliveryError:
             logger.exception("Development verification delivery failed.")
 
     return {
@@ -73,7 +75,7 @@ def register(
 def verify_email(payload: VerifyEmailRequest) -> dict[str, str]:
     try:
         verified = verify_email_token(payload.token)
-    except Exception:
+    except (psycopg.Error, RuntimeError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Verification service is unavailable.",
@@ -114,7 +116,7 @@ def login(
         )
     except HTTPException:
         raise
-    except Exception:
+    except (psycopg.Error, RuntimeError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication service is unavailable.",
@@ -133,7 +135,7 @@ def login(
             client_type=payload.client_type,
             user_agent=request.headers.get("user-agent"),
         )
-    except Exception:
+    except (psycopg.Error, RuntimeError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication service is unavailable.",
@@ -187,7 +189,7 @@ def logout(
 ) -> Response:
     try:
         revoke_session(current_user["session_id"])
-    except Exception:
+    except (psycopg.Error, RuntimeError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication service is unavailable.",
