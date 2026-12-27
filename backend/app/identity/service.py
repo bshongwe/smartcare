@@ -140,7 +140,7 @@ def consume_login_rate_limit(*, email: str, client_ip: str) -> bool:
                     LOGIN_WINDOW_SECONDS,
                     LOGIN_WINDOW_SECONDS,
                     LOGIN_WINDOW_SECONDS,
-                    LOGIN_MAX_ATTEMPTS,
+                    LOGIN_MAX_ATTEMPTS + 1,
                     LOGIN_WINDOW_SECONDS,
                 ),
             ).fetchone()
