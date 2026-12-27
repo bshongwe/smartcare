@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_name: str = "SMARTCARE API"
     log_level: str = "INFO"
-    database_url: str
+    database_url: str | None = None
     db_connect_timeout_seconds: int = 5
 
     model_config = SettingsConfigDict(
