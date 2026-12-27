@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     auth_rate_limit_secret: SecretStr | None = None
     email_delivery_mode: str = "console"
     public_app_url: str = "http://localhost:5173"
+    api_base_url: str = "http://localhost:8000"
 
     model_config = SettingsConfigDict(
         env_file=".env",
