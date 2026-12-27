@@ -279,3 +279,45 @@ def test_web_logout_rejects_missing_csrf_header(monkeypatch):
         client.cookies.clear()
 
     assert response.status_code == 403
+
+
+def test_web_session_cannot_be_used_as_bearer_token(monkeypatch):
+    monkeypatch.setattr(
+        "backend.app.identity.dependencies.get_session_user",
+        lambda token: {
+            "session_id": uuid4(),
+            "user_id": uuid4(),
+            "client_type": "web",
+            "csrf_token_hash": b"expected-digest",
+            "email": "person@example.com",
+            "display_name": "Demo Person",
+        },
+    )
+
+    response = client.get(
+        "/api/v1/users/me",
+        headers={"Authorization": "Bearer web-session-token"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_mobile_session_cannot_be_used_as_web_cookie(monkeypatch):
+    monkeypatch.setattr(
+        "backend.app.identity.dependencies.get_session_user",
+        lambda token: {
+            "session_id": uuid4(),
+            "user_id": uuid4(),
+            "client_type": "mobile",
+            "csrf_token_hash": None,
+            "email": "person@example.com",
+            "display_name": "Demo Person",
+        },
+    )
+    client.cookies.set("smartcare_session", "mobile-session-token")
+    try:
+        response = client.get("/api/v1/users/me")
+    finally:
+        client.cookies.clear()
+
+    assert response.status_code == 401
