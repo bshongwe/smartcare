@@ -2,14 +2,19 @@ from pathlib import Path
 
 import psycopg
 
+from backend.app.core.config import get_settings
+
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "backend" / "migrations"
 
 
 def main() -> None:
-    import os
+    database_url = get_settings().database_url
+    if not database_url:
+        raise RuntimeError(
+            "DATABASE_URL is missing. Set it in the environment or .env file."
+        )
 
-    database_url = os.environ["DATABASE_URL"]
     with psycopg.connect(database_url, autocommit=False) as connection:
         connection.execute(
             """
