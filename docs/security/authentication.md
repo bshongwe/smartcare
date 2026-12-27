@@ -55,10 +55,11 @@ outside development/test.
 ## Development email adapter
 
 The console adapter is restricted to `APP_ENV=development` or `test`.
-It writes a verification URL to the local API log so a developer can complete
-the flow. It is not a production email service and must not be used with real
-patient accounts. Production registration remains disabled until a provider
-adapter, delivery monitoring, resend flow and appropriate abuse controls are
+It writes the verification token and local API endpoint to the API log.
+Complete verification with a POST request containing the token in JSON. This
+is not a production email service and must not be used with real patient
+accounts. Production registration remains disabled until a provider adapter,
+delivery monitoring, resend flow and appropriate abuse controls are
 implemented.
 
 ## Authorisation
