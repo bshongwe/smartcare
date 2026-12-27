@@ -1,6 +1,7 @@
 import secrets
 from typing import Any
 
+import psycopg
 from fastapi import HTTPException, Request, status
 
 from backend.app.identity.service import get_session_user, token_digest_matches
@@ -23,7 +24,7 @@ def get_current_user(request: Request) -> dict[str, Any]:
 
     try:
         user = get_session_user(raw_token)
-    except Exception:
+    except (psycopg.Error, RuntimeError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication service is unavailable.",
