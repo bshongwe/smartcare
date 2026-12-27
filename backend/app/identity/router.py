@@ -156,12 +156,20 @@ def login(
             path="/api/v1",
         )
         return LoginResponse(
-            user=UserResponse(**user),
+            user=UserResponse(
+                id=str(user["id"]),
+                email=user["email"],
+                display_name=user["display_name"],
+            ),
             expires_at=session["expires_at"],
         )
 
     return LoginResponse(
-        user=UserResponse(**user),
+        user=UserResponse(
+            id=str(user["id"]),
+            email=user["email"],
+            display_name=user["display_name"],
+        ),
         token_type="Bearer",
         access_token=session["token"],
         expires_at=session["expires_at"],
