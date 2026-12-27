@@ -86,7 +86,11 @@ def verify_email(payload: VerifyEmailRequest) -> dict[str, str]:
     return {"message": "Email address verified. You can now sign in."}
 
 
-@router.post("/auth/login", response_model=LoginResponse)
+@router.post(
+    "/auth/login",
+    response_model=LoginResponse,
+    response_model_exclude_none=True,
+)
 def login(
     payload: LoginRequest,
     request: Request,
