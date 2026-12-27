@@ -107,3 +107,126 @@ def test_users_me_returns_authenticated_session_user(monkeypatch):
         "email": "person@example.com",
         "display_name": "Demo Person",
     }
+
+
+
+def test_mobile_login_returns_bearer_token_without_cookies(monkeypatch):
+    user_id = uuid4()
+    monkeypatch.setattr(
+        identity_router,
+        "consume_login_rate_limit",
+        lambda **kwargs: False,
+    )
+    monkeypatch.setattr(
+        identity_router,
+        "authenticate_user",
+        lambda **kwargs: {
+            "id": user_id,
+            "email": "person@example.com",
+            "display_name": "Demo Person",
+        },
+    )
+    monkeypatch.setattr(
+        identity_router,
+        "create_session",
+        lambda **kwargs: {
+            "token": "mobile-session-token",
+            "csrf_token": None,
+            "lifetime": 2_592_000,
+            "expires_at": "2027-01-01T00:00:00Z",
+        },
+    )
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "person@example.com",
+            "password": "A sufficiently long password 2026",
+            "client_type": "mobile",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["access_token"] == "mobile-session-token"
+    assert response.json()["token_type"] == "Bearer"
+    assert "smartcare_session" not in response.cookies
+
+
+def test_web_login_sets_http_only_session_and_csrf_cookies(monkeypatch):
+    user_id = uuid4()
+    monkeypatch.setattr(
+        identity_router,
+        "consume_login_rate_limit",
+        lambda **kwargs: False,
+    )
+    monkeypatch.setattr(
+        identity_router,
+        "authenticate_user",
+        lambda **kwargs: {
+            "id": user_id,
+            "email": "person@example.com",
+            "display_name": "Demo Person",
+        },
+    )
+    monkeypatch.setattr(
+        identity_router,
+        "create_session",
+        lambda **kwargs: {
+            "token": "web-session-token",
+            "csrf_token": "csrf-token",
+            "lifetime": 43_200,
+            "expires_at": "2026-12-28T00:00:00Z",
+        },
+    )
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "person@example.com",
+            "password": "A sufficiently long password 2026",
+            "client_type": "web",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "access_token" not in response.json()
+    assert response.cookies["smartcare_session"] == "web-session-token"
+    assert response.cookies["smartcare_csrf"] == "csrf-token"
+    assert "httponly" in response.headers["set-cookie"].lower()
+
+
+def test_web_logout_requires_matching_csrf_and_revokes_session(monkeypatch):
+    monkeypatch.setattr(
+        "backend.app.identity.dependencies.get_session_user",
+        lambda token: {
+            "session_id": uuid4(),
+            "user_id": uuid4(),
+            "client_type": "web",
+            "csrf_token_hash": b"expected-digest",
+            "email": "person@example.com",
+            "display_name": "Demo Person",
+        },
+    )
+    monkeypatch.setattr(
+        "backend.app.identity.dependencies.token_digest_matches",
+        lambda token, digest: token == "csrf-token" and digest == b"expected-digest",
+    )
+    revoked = []
+    monkeypatch.setattr(
+        identity_router,
+        "revoke_session",
+        lambda session_id: revoked.append(session_id),
+    )
+    client.cookies.set("smartcare_session", "web-session-token")
+    client.cookies.set("smartcare_csrf", "csrf-token")
+
+    try:
+        response = client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": "csrf-token"},
+        )
+    finally:
+        client.cookies.clear()
+
+    assert response.status_code == 204
+    assert len(revoked) == 1
