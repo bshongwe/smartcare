@@ -22,15 +22,16 @@ class ConsoleEmailDelivery:
         self, *, email: str, display_name: str, token: str
     ) -> None:
         settings = get_settings()
-        url = (
-            f"{settings.public_app_url.rstrip('/')}/verify-email"
-            f"?token={quote(token)}"
+        endpoint = (
+            f"{settings.api_base_url.rstrip('/')}/api/v1/auth/verify-email"
         )
         logger.warning(
-            "DEVELOPMENT EMAIL to=%s name=%s verification_url=%s",
+            "DEVELOPMENT EMAIL to=%s name=%s verify_endpoint=POST %s "
+            "verification_token=%s",
             email,
             display_name,
-            url,
+            endpoint,
+            token,
         )
 
 
