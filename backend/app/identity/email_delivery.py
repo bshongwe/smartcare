@@ -1,10 +1,15 @@
 import logging
 from typing import Protocol
+
 from fastapi import HTTPException, status
 
 from backend.app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+class EmailDeliveryError(Exception):
+    """Raised when an email delivery adapter cannot send a message."""
 
 
 class EmailDelivery(Protocol):
