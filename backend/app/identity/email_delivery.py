@@ -1,7 +1,5 @@
 import logging
 from typing import Protocol
-from urllib.parse import quote
-
 from fastapi import HTTPException, status
 
 from backend.app.core.config import get_settings
