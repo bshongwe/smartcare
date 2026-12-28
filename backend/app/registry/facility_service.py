@@ -9,7 +9,7 @@ FACILITY_COLUMNS = """
     ST_Y(location::geometry) AS latitude,
     ST_X(location::geometry) AS longitude,
     phone, verification_status, source_name, source_verified_at,
-    is_active, is_published, created_at, updated_at
+    is_active, is_published, data_origin, created_at, updated_at
 """
 
 
@@ -18,13 +18,16 @@ def _facility_dict(row: tuple[Any, ...]) -> dict[str, Any]:
         "id", "external_identifier", "name", "facility_type", "address",
         "latitude", "longitude", "phone", "verification_status",
         "source_name", "source_verified_at", "is_active", "is_published",
-        "created_at", "updated_at",
+        "data_origin", "created_at", "updated_at",
     )
     return dict(zip(keys, row, strict=True))
 
 
 def list_facilities(
-    *, public_only: bool = True, search: str | None = None
+    *,
+    public_only: bool = True,
+    search: str | None = None,
+    data_origin: str | None = None,
 ) -> list[dict[str, Any]]:
     filters: list[str] = []
     params: list[Any] = []
@@ -33,7 +36,11 @@ def list_facilities(
             "f.is_active = true",
             "f.is_published = true",
             "f.verification_status = 'verified'",
+            "f.data_origin = 'official'",
         ])
+    elif data_origin:
+        filters.extend(["f.data_origin = %s", "f.is_active = true"])
+        params.append(data_origin)
     if search:
         filters.append("(f.name ILIKE %s OR f.address ILIKE %s)")
         term = f"%{search.strip()}%"
@@ -62,12 +69,17 @@ def search_facilities(
     radius_m: int = 5000,
     limit: int = 20,
     offset: int = 0,
+    data_origin: str | None = None,
 ) -> dict[str, Any]:
-    filters = [
-        "f.is_active = true",
-        "f.is_published = true",
-        "f.verification_status = 'verified'",
-    ]
+    if data_origin == "synthetic":
+        filters = ["f.is_active = true", "f.data_origin = 'synthetic'"]
+    else:
+        filters = [
+            "f.is_active = true",
+            "f.is_published = true",
+            "f.verification_status = 'verified'",
+            "f.data_origin = 'official'",
+        ]
     params: list[Any] = []
     if search:
         filters.append("(f.name ILIKE %s OR f.address ILIKE %s)")
@@ -135,7 +147,7 @@ def search_facilities(
         "id", "external_identifier", "name", "facility_type", "address",
         "latitude", "longitude", "phone", "verification_status",
         "source_name", "source_verified_at", "is_active", "is_published",
-        "created_at", "updated_at", "distance_meters",
+        "data_origin", "created_at", "updated_at", "distance_meters",
     )
     return {
         "items": [dict(zip(keys, row, strict=True)) for row in rows],
@@ -146,17 +158,27 @@ def search_facilities(
 
 
 def get_facility(
-    facility_id: UUID, *, public_only: bool = True
+    facility_id: UUID,
+    *,
+    public_only: bool = True,
+    data_origin: str | None = None,
 ) -> dict[str, Any] | None:
-    visibility = (
-        "AND is_active = true AND is_published = true "
-        "AND verification_status = 'verified'" if public_only else ""
-    )
+    visibility = ""
+    params: list[Any] = [facility_id]
+    if public_only:
+        visibility = (
+            "AND is_active = true AND is_published = true "
+            "AND verification_status = 'verified' "
+            "AND data_origin = 'official'"
+        )
+    elif data_origin:
+        visibility = "AND is_active = true AND data_origin = %s"
+        params.append(data_origin)
     with open_connection() as connection:
         row = connection.execute(
             f"SELECT {FACILITY_COLUMNS} FROM registry.facilities "
             f"WHERE id = %s {visibility}",
-            (facility_id,),
+            params,
         ).fetchone()
         if row is None:
             return None
@@ -253,13 +275,14 @@ def update_facility(
 
 def update_facility_verification(
     *, actor_user_id: UUID, facility_id: UUID,
-    verification_status: str, is_published: bool,
+    verification_status: str, is_published: bool, data_origin: str,
 ) -> dict[str, Any] | None:
     with open_connection() as connection:
         row = connection.execute(
             """
             UPDATE registry.facilities
-            SET verification_status = %s, is_published = %s,
+            SET data_origin = %s, verification_status = %s,
+                is_published = %s,
                 is_active = CASE WHEN %s THEN true ELSE is_active END,
                 source_verified_at = CASE
                     WHEN %s = 'verified' THEN now()
@@ -268,7 +291,7 @@ def update_facility_verification(
             WHERE id = %s RETURNING id
             """,
             (
-                verification_status, is_published, is_published,
+                data_origin, verification_status, is_published, is_published,
                 verification_status, facility_id,
             ),
         ).fetchone()
@@ -279,6 +302,7 @@ def update_facility_verification(
             action="facility.verification_updated", resource_type="facility",
             resource_id=facility_id, facility_id=facility_id,
             metadata={
+                "data_origin": data_origin,
                 "verification_status": verification_status,
                 "is_published": is_published,
             },
