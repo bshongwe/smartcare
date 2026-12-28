@@ -124,13 +124,14 @@ Append-only human review decisions tied to one immutable source version. Key fie
 
 - id, source_record_version_id;
 - decision — approved, rejected, or ignored;
-- reviewed_by, reviewed_at, decision_note;
+- reviewed_by, reviewed_at, decision_note, created_at;
 - optional audit_event_id.
 
 A review decision applies only to the referenced version. A later version must never
 inherit an earlier version's approval. If a reviewer changes a decision, append a new
-review decision; do not rewrite the historical decision. The effective decision for
-application is the latest decision for that exact version.
+review decision; do not rewrite the historical decision. Determine the effective
+decision deterministically from the newest decision for that version, ordered by
+created_at and then id as a tie-breaker.
 
 ### registry.facility_match_candidates
 
