@@ -28,7 +28,10 @@ def test_source_provenance_schema_enforces_version_scoped_immutable_evidence(
     monkeypatch.setattr(
         database,
         "get_settings",
-        lambda: Settings(database_url=database_url),
+        lambda: Settings(
+            database_url=database_url,
+            db_connect_timeout_seconds=20,
+        ),
     )
 
     suffix = uuid4().hex
