@@ -9,7 +9,13 @@ public information. Do not enter identifiable patient or clinical records.
 ## Publication and visibility
 
 - A newly created facility is unverified and unpublished.
-- Public directory endpoints return only active, published, verified facilities.
+- Public directory endpoints return only active, published, verified facilities
+  whose `data_origin` is `official`.
+- New facility records start with `data_origin=unclassified` and remain hidden
+  from public queries until an administrator explicitly classifies and verifies
+  them as official.
+- Synthetic records are never eligible for verification or publication. This
+  restriction is enforced by API validation and a database check constraint.
 - A registry administrator must explicitly verify and publish a facility.
 - Deactivating a facility automatically removes it from the public directory.
 - Reactivating a facility does not automatically republish it.
@@ -63,6 +69,12 @@ availability as a live guarantee; clients must show its verification timestamp.
 ### Public
 
 - `GET /api/v1/facilities?search=`
+- `GET /api/v1/demo/facilities` — synthetic records only, with a mandatory
+  demonstration warning.
+- `GET /api/v1/demo/facilities/search` — synthetic search only, with a
+  mandatory demonstration warning.
+- `GET /api/v1/demo/facilities/{facility_id}` — synthetic detail only, with a
+  mandatory demonstration warning.
 - `GET /api/v1/facilities/search`
 - `GET /api/v1/facilities/{facility_id}`
 - `GET /api/v1/services`
@@ -96,11 +108,31 @@ same database transaction as the change.
 
 ## Synthetic demo data policy
 
-Seed records must use clearly fictitious facility names and an explicit
-`Synthetic demonstration data — not a real facility` source label. They must
-remain unverified and unpublished by default. Do not set `verification_status`
-to `verified` or publish synthetic facilities merely to make them appear in
-public search. A later demonstration mode must expose synthetic data with a
-persistent, prominent demo label and must remain separate from the real public
-directory. No real Ekurhuleni facility names, addresses, phone numbers, or
-coordinates should be fabricated.
+The demo seed contains ten fictional facility profiles and eight service
+categories. It uses no real facility names, phone numbers, street addresses,
+or coordinates. Address fields explicitly state that each location is
+synthetic and not a real address.
+
+Run the idempotent seed after migrations:
+
+```bash
+python -m scripts.seed_demo_data
+```
+
+The script is disabled when `APP_ENV=production`. It creates records with
+`data_origin='synthetic'`, `verification_status='unverified'`, and
+`is_published=false`. All facility-service associations are also
+`unverified`. It does not create coordinates or phone numbers.
+
+The seed uses stable external identifiers. Re-running it updates only records
+already classified as synthetic and refreshes their demo service associations.
+If an identifier belongs to a non-synthetic record, the script aborts rather
+than overwriting that record.
+
+Synthetic facilities are available only through the separate `/api/v1/demo`
+routes. Each response carries a persistent warning:
+“SYNTHETIC DEMONSTRATION DATA — NOT REAL HEALTHCARE FACILITIES. Do not use for
+care decisions or real-world navigation.”
+
+The normal public directory, facility search, and public facility-detail routes
+exclude synthetic and unclassified records at the database-query layer.
