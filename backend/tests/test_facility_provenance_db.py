@@ -172,8 +172,10 @@ def test_source_provenance_schema_enforces_version_scoped_immutable_evidence(
             assert candidate_id is not None
             assert link_id is not None
 
-            with pytest.raises(psycopg.Error) as version_error:
-                with connection.transaction():
+            with (
+                pytest.raises(psycopg.Error) as version_error,
+                connection.transaction(),
+            ):
                     connection.execute(
                         """
                         UPDATE registry.source_record_versions
@@ -184,8 +186,10 @@ def test_source_provenance_schema_enforces_version_scoped_immutable_evidence(
                     )
             assert version_error.value.sqlstate == "55000"
 
-            with pytest.raises(psycopg.Error) as review_error:
-                with connection.transaction():
+            with (
+                pytest.raises(psycopg.Error) as review_error,
+                connection.transaction(),
+            ):
                     connection.execute(
                         """
                         UPDATE registry.source_record_reviews
