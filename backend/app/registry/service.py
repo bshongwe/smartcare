@@ -128,7 +128,7 @@ def create_facility(
                  location, phone, source_name)
             VALUES (
                 %s, %s, %s, %s,
-                CASE WHEN %s IS NULL THEN NULL
+                CASE WHEN %s::double precision IS NULL THEN NULL
                      ELSE ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography
                 END, %s, %s
             )
@@ -161,7 +161,7 @@ def update_facility(
             UPDATE registry.facilities
             SET external_identifier = %s, name = %s, facility_type = %s,
                 address = %s,
-                location = CASE WHEN %s IS NULL THEN NULL
+                location = CASE WHEN %s::double precision IS NULL THEN NULL
                     ELSE ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography
                 END,
                 phone = %s, source_name = %s, updated_at = now()
