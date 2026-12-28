@@ -158,7 +158,7 @@ CREATE TABLE registry.source_record_reviews (
     reviewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     decision_note TEXT,
     audit_event_id UUID UNIQUE
-        REFERENCES audit.events(id) ON DELETE SET NULL,
+        REFERENCES audit.events(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -230,6 +230,9 @@ CREATE UNIQUE INDEX facility_source_links_active_record_idx
     WHERE link_status = 'active';
 CREATE INDEX facility_source_links_facility_idx
     ON registry.facility_source_links (facility_id, link_status);
+CREATE UNIQUE INDEX facility_source_links_primary_active_idx
+    ON registry.facility_source_links (facility_id)
+    WHERE link_status = 'active' AND is_primary = true;
 
 -- Source snapshots and review decisions are append-only. Corrections are new
 -- versions or new decisions; historical evidence must never be rewritten.
