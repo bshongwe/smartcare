@@ -32,7 +32,7 @@ public information. Do not enter identifiable patient or clinical records.
 | Public / patient | Read published facilities and active service catalogue |
 | Facility manager | Update facilities and service associations only when assigned |
 | Regional administrator | Manage the Ekurhuleni pilot registry |
-| Platform administrator | Manage registry records; no automatic clinical-record access |
+| Platform administrator | Registry admin; no automatic clinical-record access |
 | Nurse, clinician, clinic clerk | No registry write permission by role alone |
 
 Facility manager assignments are stored in
