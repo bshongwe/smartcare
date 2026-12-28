@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -282,8 +283,13 @@ def set_facility_service(
             """,
             (
                 facility_id, service_id, values["availability_status"],
-                values["source_name"], values["source_updated_at"],
-                values["verified_at"],
+                values["source_name"],
+                values["source_updated_at"],
+                (
+                    values["verified_at"]
+                    if values["availability_status"] == "unverified"
+                    else values["verified_at"] or datetime.now(UTC)
+                ),
             ),
         )
         _audit(
