@@ -286,9 +286,9 @@ def set_facility_service(
                 values["source_name"],
                 values["source_updated_at"],
                 (
-                    values["verified_at"]
+                    None
                     if values["availability_status"] == "unverified"
-                    else values["verified_at"] or datetime.now(UTC)
+                    else datetime.now(UTC)
                 ),
             ),
         )
