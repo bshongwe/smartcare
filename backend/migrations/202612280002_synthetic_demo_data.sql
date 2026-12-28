@@ -39,7 +39,7 @@ CREATE INDEX IF NOT EXISTS facilities_synthetic_demo_idx
     WHERE data_origin = 'synthetic' AND is_active = true;
 
 COMMENT ON COLUMN registry.facilities.data_origin IS
-    'Provenance classification. Only official records can appear in public directory queries; unclassified records remain hidden.';
+    'Facility provenance: only official records are eligible for public queries.';
 
 
 CREATE OR REPLACE FUNCTION registry.prevent_facility_data_origin_reclassification()
