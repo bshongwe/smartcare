@@ -7,7 +7,7 @@ CREATE TABLE registry.data_sources (
     code TEXT NOT NULL UNIQUE CHECK (btrim(code) <> ''),
     name TEXT NOT NULL CHECK (btrim(name) <> ''),
     owner TEXT NOT NULL CHECK (btrim(owner) <> ''),
-    landing_url TEXT NOT NULL,
+    landing_url TEXT NOT NULL CHECK (btrim(landing_url) <> ''),
     endpoint TEXT,
     access_method TEXT NOT NULL
         CHECK (access_method IN (
@@ -38,6 +38,8 @@ CREATE TABLE registry.data_sources (
                 permission_status = 'approved'
                 AND terms_reviewed_at IS NOT NULL
                 AND permission_evidence_uri IS NOT NULL
+                AND btrim(permission_evidence_uri) <> ''
+                AND cardinality(allowed_fields) > 0
             )
         )
 );
@@ -243,6 +245,7 @@ AS $$
 BEGIN
     RAISE EXCEPTION 'Rows in %.% are immutable', TG_TABLE_SCHEMA, TG_TABLE_NAME
         USING ERRCODE = '55000';
+    RETURN NULL;
 END;
 $$;
 
@@ -255,9 +258,9 @@ CREATE TRIGGER source_record_reviews_immutable
     FOR EACH ROW EXECUTE FUNCTION registry.reject_immutable_mutation();
 
 COMMENT ON TABLE registry.data_sources IS
-    'Approved facility data source definitions; credentials are referenced by secret name only.';
+    'Approved facility source definitions; credentials use secret references only.';
 COMMENT ON TABLE registry.import_batches IS
-    'Auditable import execution records; no batch writes directly to public facilities.';
+    'Auditable import executions; batches never write directly to public facilities.';
 COMMENT ON TABLE registry.source_records IS
     'Stable external record identities; workflow_status is not an approval authority.';
 COMMENT ON TABLE registry.source_record_versions IS
