@@ -27,6 +27,7 @@ class FacilityUpdate(FacilityCreate):
 
 
 class FacilityVerificationUpdate(BaseModel):
+    data_origin: Literal["official", "synthetic"]
     verification_status: Literal["pending", "verified", "rejected"]
     is_published: bool = False
 
@@ -37,6 +38,7 @@ class FacilityStatusUpdate(BaseModel):
 
 class FacilityResponse(BaseModel):
     id: UUID
+    data_origin: Literal["official", "synthetic", "unclassified"] = "unclassified"
     external_identifier: str | None
     name: str
     facility_type: str
@@ -111,3 +113,27 @@ class FacilityDetailResponse(FacilityResponse):
 
 class FacilityManagerAssignment(BaseModel):
     user_id: UUID
+
+
+DEMO_DATA_NOTICE = (
+    "SYNTHETIC DEMONSTRATION DATA — NOT REAL HEALTHCARE FACILITIES. "
+    "Do not use for care decisions or real-world navigation."
+)
+
+
+class DemoFacilityListResponse(BaseModel):
+    notice: str
+    items: list[FacilityResponse]
+
+
+class DemoFacilitySearchResponse(BaseModel):
+    notice: str
+    items: list[FacilitySearchItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class DemoFacilityDetailResponse(BaseModel):
+    notice: str
+    facility: FacilityDetailResponse
