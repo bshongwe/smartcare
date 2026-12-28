@@ -232,3 +232,71 @@ def test_synthetic_facilities_are_separate_from_public_directory(monkeypatch):
                 "DELETE FROM registry.services WHERE code = %s",
                 (service_code,),
             )
+
+
+
+def test_demo_seed_is_idempotent_and_never_publishes_records(monkeypatch):
+    from scripts import seed_demo_data as demo_seed
+
+    database_url = environ["SMARTCARE_TEST_DATABASE_URL"]
+    settings = Settings(database_url=database_url, app_env="test")
+    monkeypatch.setattr(database, "get_settings", lambda: settings)
+    monkeypatch.setattr(demo_seed, "get_settings", lambda: settings)
+
+    suffix = uuid4().hex
+    service_code = f"it-seed-{suffix}"
+    identifier = f"SMARTCARE-IT-DEMO-{suffix}"
+    monkeypatch.setattr(
+        demo_seed,
+        "SERVICES",
+        ((service_code, "Integration test service", "Synthetic test category."),),
+    )
+    monkeypatch.setattr(
+        demo_seed,
+        "FACILITIES",
+        ((
+            identifier,
+            f"SMARTCARE IT Seed {suffix}",
+            "clinic",
+            "Synthetic integration-test location — not a real address",
+            (service_code,),
+        ),),
+    )
+
+    try:
+        assert demo_seed.seed_demo_data() == (1, 1)
+        assert demo_seed.seed_demo_data() == (1, 1)
+
+        with database.open_connection() as connection:
+            row = connection.execute(
+                """
+                SELECT id, data_origin, verification_status, is_published,
+                       location, phone
+                FROM registry.facilities
+                WHERE external_identifier = %s
+                """,
+                (identifier,),
+            ).fetchone()
+            association_count = connection.execute(
+                """
+                SELECT count(*)
+                FROM registry.facility_services AS fs
+                JOIN registry.facilities AS f ON f.id = fs.facility_id
+                WHERE f.external_identifier = %s
+                """,
+                (identifier,),
+            ).fetchone()[0]
+
+        assert row is not None
+        assert row[1:] == ("synthetic", "unverified", False, None, None)
+        assert association_count == 1
+    finally:
+        with database.open_connection() as connection:
+            connection.execute(
+                "DELETE FROM registry.facilities WHERE external_identifier = %s",
+                (identifier,),
+            )
+            connection.execute(
+                "DELETE FROM registry.services WHERE code = %s",
+                (service_code,),
+            )
