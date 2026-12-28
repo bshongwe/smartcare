@@ -8,6 +8,7 @@ SMARTCARE_TEST_DATABASE_URL='postgresql://...' \
 from os import environ
 from uuid import uuid4
 
+import psycopg
 import pytest
 
 from backend.app.core.config import Settings
@@ -57,7 +58,8 @@ def test_postgis_nearby_search_filters_orders_and_excludes_missing_location(
                     """
                     INSERT INTO registry.facilities (
                         name, facility_type, verification_status,
-                        is_active, is_published, source_name, location
+                        is_active, is_published, source_name, location,
+                        data_origin
                     )
                     VALUES (
                         %s, 'clinic', 'verified', true, true,
@@ -66,7 +68,8 @@ def test_postgis_nearby_search_filters_orders_and_excludes_missing_location(
                              ELSE ST_SetSRID(
                                  ST_MakePoint(%s, %s), 4326
                              )::geography
-                        END
+                        END,
+                        'official'
                     )
                     RETURNING id
                     """,
@@ -107,6 +110,112 @@ def test_postgis_nearby_search_filters_orders_and_excludes_missing_location(
                 connection.execute(
                     "DELETE FROM registry.facilities WHERE id = ANY(%s)",
                     (facility_ids,),
+                )
+            connection.execute(
+                "DELETE FROM registry.services WHERE code = %s",
+                (service_code,),
+            )
+
+
+
+def test_synthetic_facilities_are_separate_from_public_directory(monkeypatch):
+    from backend.app.registry.facility_service import (
+        get_facility,
+        list_facilities,
+    )
+
+    database_url = environ["SMARTCARE_TEST_DATABASE_URL"]
+    monkeypatch.setattr(
+        database,
+        "get_settings",
+        lambda: Settings(database_url=database_url),
+    )
+
+    suffix = uuid4().hex
+    marker = f"SMARTCARE IT Synthetic {suffix}"
+    facility_id = None
+    service_code = f"it-demo-{suffix}"
+
+    try:
+        with database.open_connection() as connection:
+            service_id = connection.execute(
+                """
+                INSERT INTO registry.services (code, name, is_active)
+                VALUES (%s, %s, true)
+                RETURNING id
+                """,
+                (service_code, f"Integration test demo service {suffix}"),
+            ).fetchone()[0]
+            facility_id = connection.execute(
+                """
+                INSERT INTO registry.facilities (
+                    name, facility_type, verification_status,
+                    is_active, is_published, source_name, data_origin
+                )
+                VALUES (
+                    %s, 'clinic', 'unverified', true, false,
+                    'Synthetic demonstration data — not a real facility',
+                    'synthetic'
+                )
+                RETURNING id
+                """,
+                (marker,),
+            ).fetchone()[0]
+            connection.execute(
+                """
+                INSERT INTO registry.facility_services (
+                    facility_id, service_id, availability_status,
+                    source_name
+                )
+                VALUES (
+                    %s, %s, 'unverified',
+                    'Synthetic demonstration data — not a real facility'
+                )
+                """,
+                (facility_id, service_id),
+            )
+
+        public_list = list_facilities(public_only=True, search=marker)
+        demo_list = list_facilities(
+            public_only=False,
+            search=marker,
+            data_origin="synthetic",
+        )
+        public_search = search_facilities(search=marker)
+        demo_search = search_facilities(
+            search=marker,
+            data_origin="synthetic",
+        )
+
+        assert public_list == []
+        assert public_search["total"] == 0
+        assert len(demo_list) == 1
+        assert demo_list[0]["data_origin"] == "synthetic"
+        assert demo_search["total"] == 1
+        assert demo_search["items"][0]["data_origin"] == "synthetic"
+        assert get_facility(facility_id, public_only=True) is None
+        assert get_facility(
+            facility_id,
+            public_only=False,
+            data_origin="synthetic",
+        )["data_origin"] == "synthetic"
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with database.open_connection() as connection:
+                connection.execute(
+                    """
+                    UPDATE registry.facilities
+                    SET verification_status = 'verified', is_published = true
+                    WHERE id = %s
+                    """,
+                    (facility_id,),
+                )
+    finally:
+        with database.open_connection() as connection:
+            if facility_id is not None:
+                connection.execute(
+                    "DELETE FROM registry.facilities WHERE id = %s",
+                    (facility_id,),
                 )
             connection.execute(
                 "DELETE FROM registry.services WHERE code = %s",
