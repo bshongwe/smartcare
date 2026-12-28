@@ -16,6 +16,8 @@ public information. Do not enter identifiable patient or clinical records.
   them as official.
 - Synthetic records are never eligible for verification or publication. This
   restriction is enforced by API validation and a database check constraint.
+- Once classified as official or synthetic, a record's provenance is immutable.
+  An unclassified record can be classified once by a registry administrator.
 - A registry administrator must explicitly verify and publish a facility.
 - Deactivating a facility automatically removes it from the public directory.
 - Reactivating a facility does not automatically republish it.
@@ -30,7 +32,7 @@ public information. Do not enter identifiable patient or clinical records.
 | Public / patient | Read published facilities and active service catalogue |
 | Facility manager | Update facilities and service associations only when assigned |
 | Regional administrator | Manage the Ekurhuleni pilot registry |
-| Platform administrator | Manage registry records; this does not grant clinical-record access |
+| Platform administrator | Manage registry records; no automatic clinical-record access |
 | Nurse, clinician, clinic clerk | No registry write permission by role alone |
 
 Facility manager assignments are stored in
