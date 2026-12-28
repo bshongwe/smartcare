@@ -125,7 +125,7 @@ def assign_facility_manager(
             JOIN identity.roles AS r ON r.id = ur.role_id
             JOIN identity.users AS u ON u.id = ur.user_id
             WHERE ur.user_id = %s AND r.code = 'facility_manager'
-              AND u.status = 'active'
+              AND u.status = 'active' AND u.email_verified_at IS NOT NULL
             """,
             (manager_user_id,),
         ).fetchone()
