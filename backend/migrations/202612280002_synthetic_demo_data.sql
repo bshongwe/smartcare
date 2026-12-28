@@ -40,3 +40,27 @@ CREATE INDEX IF NOT EXISTS facilities_synthetic_demo_idx
 
 COMMENT ON COLUMN registry.facilities.data_origin IS
     'Provenance classification. Only official records can appear in public directory queries; unclassified records remain hidden.';
+
+
+CREATE OR REPLACE FUNCTION registry.prevent_facility_data_origin_reclassification()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF OLD.data_origin <> 'unclassified'
+       AND NEW.data_origin <> OLD.data_origin THEN
+        RAISE EXCEPTION
+            'Facility data origin cannot be changed after classification.'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS facilities_data_origin_immutable
+    ON registry.facilities;
+
+CREATE TRIGGER facilities_data_origin_immutable
+    BEFORE UPDATE OF data_origin ON registry.facilities
+    FOR EACH ROW
+    EXECUTE FUNCTION registry.prevent_facility_data_origin_reclassification();
