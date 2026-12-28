@@ -15,6 +15,7 @@ client = TestClient(app)
 def _facility(facility_id):
     return {
         "id": facility_id,
+        "data_origin": "official",
         "external_identifier": None,
         "name": "Demo Community Health Centre",
         "facility_type": "clinic",
@@ -204,7 +205,11 @@ def test_verification_cannot_publish_unverified_facility(monkeypatch):
     try:
         response = client.patch(
             f"/api/v1/facilities/{uuid4()}/verification",
-            json={"verification_status": "pending", "is_published": True},
+            json={
+                "data_origin": "official",
+                "verification_status": "pending",
+                "is_published": True,
+            },
         )
     finally:
         app.dependency_overrides.clear()
@@ -234,3 +239,69 @@ def test_facility_coordinates_must_be_supplied_together():
             facility_type="clinic",
             latitude=-26.2,
         )
+
+
+
+def test_synthetic_facility_cannot_be_verified_or_published(monkeypatch):
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": uuid4()}
+    monkeypatch.setattr(permissions, "require_registry_admin", lambda user: None)
+    try:
+        response = client.patch(
+            f"/api/v1/facilities/{uuid4()}/verification",
+            json={
+                "data_origin": "synthetic",
+                "verification_status": "verified",
+                "is_published": True,
+            },
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 422
+    assert "Synthetic demonstration facilities" in response.json()["detail"]
+
+
+def test_demo_facility_list_is_explicitly_labelled_and_scoped(monkeypatch):
+    facility = _facility(uuid4())
+    facility["data_origin"] = "synthetic"
+    requested = {}
+    monkeypatch.setattr(
+        service,
+        "list_facilities",
+        lambda **kwargs: requested.update(kwargs) or [facility],
+    )
+
+    response = client.get("/api/v1/demo/facilities")
+
+    assert response.status_code == 200
+    assert "NOT REAL HEALTHCARE FACILITIES" in response.json()["notice"]
+    assert response.json()["items"][0]["data_origin"] == "synthetic"
+    assert requested == {
+        "public_only": False,
+        "search": None,
+        "data_origin": "synthetic",
+    }
+
+
+def test_demo_facility_search_uses_synthetic_scope(monkeypatch):
+    facility = _facility(uuid4())
+    facility["data_origin"] = "synthetic"
+    result = {
+        "items": [{**facility, "distance_meters": None}],
+        "total": 1,
+        "limit": 20,
+        "offset": 0,
+    }
+    requested = {}
+    monkeypatch.setattr(
+        service,
+        "search_facilities",
+        lambda **kwargs: requested.update(kwargs) or result,
+    )
+
+    response = client.get("/api/v1/demo/facilities/search")
+
+    assert response.status_code == 200
+    assert response.json()["items"][0]["data_origin"] == "synthetic"
+    assert "NOT REAL HEALTHCARE FACILITIES" in response.json()["notice"]
+    assert requested["data_origin"] == "synthetic"
