@@ -2,9 +2,27 @@
 
 ## Scope
 
-The registry is the canonical source for facility profiles and the services
-recorded against each facility. MVP records must be synthetic or approved
-public information. Do not enter identifiable patient or clinical records.
+The registry is SMARTCARE's canonical store for facility profiles and the services
+recorded against each facility. User-facing directory content must be based on real,
+attributable information from approved sources. Synthetic records are permitted only
+as isolated automated test fixtures; they must never be exposed as user-facing
+directory content.
+
+Do not enter identifiable patient or clinical records into the facility registry.
+
+## Data provenance and source onboarding
+
+Facility source ingestion is governed by
+[Authoritative Facility Data Ingestion](authoritative-facility-ingestion.md).
+
+- Register and review a source's permissions and terms before enabling ingestion.
+- Import source records into staging; do not write directly to public facility data.
+- Retain source identifiers, source URLs, retrieval timestamps and source versions.
+- Exclude patient data and staff personal contact information.
+- Do not invent missing facility details or silently merge possible duplicates.
+- Require authorised human review before linking source records to facilities.
+- Source-record approval does not itself verify or publish a facility.
+- Preserve existing SMARTCARE facility UUIDs when linking external records.
 
 ## Publication and visibility
 
@@ -16,6 +34,7 @@ public information. Do not enter identifiable patient or clinical records.
 - Public facility details include service availability status and its verification
   timestamp. A status is not a live guarantee; clients must display the timestamp
   and must not imply real-time availability.
+- Missing, stale or disputed values must not be presented as current.
 
 ## Access rules
 
@@ -93,14 +112,17 @@ same database transaction as the change.
 - The current service verification timestamp records the time an authorised
   facility manager or registry administrator attested to the status. It is not
   an external source freshness guarantee.
+- The current facility-level `source_name` and `source_verified_at` fields are
+  legacy summary metadata, not a complete multi-source provenance model. The
+  ingestion design introduces separate source records, versions and facility links.
 
-## Synthetic demo data policy
+## Test data
 
-Seed records must use clearly fictitious facility names and an explicit
-`Synthetic demonstration data — not a real facility` source label. They must
-remain unverified and unpublished by default. Do not set `verification_status`
-to `verified` or publish synthetic facilities merely to make them appear in
-public search. A later demonstration mode must expose synthetic data with a
-persistent, prominent demo label and must remain separate from the real public
-directory. No real Ekurhuleni facility names, addresses, phone numbers, or
-coordinates should be fabricated.
+Synthetic records may be created only inside isolated automated tests, using
+clearly labelled fixtures and deterministic cleanup. They must not be loaded into
+shared development, staging, pilot or production directory datasets. Integration
+tests must target a dedicated non-production database and remove their fixtures
+when complete.
+
+Do not seed synthetic facilities, expose demo directory endpoints, or mark
+synthetic records verified or published.
