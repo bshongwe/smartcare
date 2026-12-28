@@ -29,7 +29,7 @@ def read_facilities(
     try:
         return service.list_facilities(public_only=True, search=search)
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
 
 
 @router.get("/admin/facilities", response_model=list[FacilityResponse])
@@ -40,7 +40,7 @@ def read_registry_facilities(
     try:
         return service.list_facilities(public_only=False)
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
 
 
 @router.get("/facilities/{facility_id}", response_model=FacilityDetailResponse)
@@ -48,7 +48,7 @@ def read_facility(facility_id: UUID) -> dict[str, Any]:
     try:
         facility = service.get_facility(facility_id, public_only=True)
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
     if facility is None:
         raise HTTPException(status_code=404, detail="Facility not found.")
     return facility
@@ -74,7 +74,7 @@ def create_facility(
         ) from None
     except (psycopg.Error, RuntimeError):
         logger.exception("Facility creation failed.")
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
 
 
 @router.put(
@@ -99,7 +99,7 @@ def update_facility(
             status_code=409, detail="Facility identifier already exists."
         ) from None
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
     if facility is None:
         raise HTTPException(status_code=404, detail="Facility not found.")
     return facility
@@ -127,7 +127,7 @@ def verify_facility(
             is_published=payload.is_published,
         )
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
     if facility is None:
         raise HTTPException(status_code=404, detail="Facility not found.")
     return facility
@@ -149,7 +149,7 @@ def update_facility_status(
             is_active=payload.is_active,
         )
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
     if facility is None:
         raise HTTPException(status_code=404, detail="Facility not found.")
     return facility
@@ -171,7 +171,7 @@ def assign_facility_manager(
             manager_user_id=payload.user_id,
         )
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
     if not assigned:
         raise HTTPException(
             status_code=404,
