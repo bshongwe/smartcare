@@ -247,6 +247,11 @@ def verify_facility(
             verification_status=payload.verification_status,
             is_published=payload.is_published,
         )
+    except psycopg.errors.CheckViolation:
+        raise HTTPException(
+            status_code=409,
+            detail="Facility data origin cannot be changed after classification.",
+        ) from None
     except (psycopg.Error, RuntimeError):
         raise database_unavailable() from None
     if facility is None:
