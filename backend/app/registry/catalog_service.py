@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -60,7 +59,10 @@ def set_facility_service(
             INSERT INTO registry.facility_services
                 (facility_id, service_id, availability_status,
                  source_name, source_updated_at, verified_at)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            VALUES (
+                %s, %s, %s, %s, %s,
+                CASE WHEN %s = 'unverified' THEN NULL ELSE now() END
+            )
             ON CONFLICT (facility_id, service_id) DO UPDATE SET
                 availability_status = EXCLUDED.availability_status,
                 source_name = EXCLUDED.source_name,
@@ -71,11 +73,7 @@ def set_facility_service(
                 facility_id, service_id, values["availability_status"],
                 values["source_name"],
                 values["source_updated_at"],
-                (
-                    None
-                    if values["availability_status"] == "unverified"
-                    else datetime.now(UTC)
-                ),
+                values["availability_status"],
             ),
         )
         write_audit(
