@@ -81,7 +81,6 @@ class FacilityServiceUpdate(BaseModel):
     ] = "unverified"
     source_name: str | None = Field(default=None, max_length=160)
     source_updated_at: datetime | None = None
-    verified_at: datetime | None = None
 
 
 class FacilityServiceResponse(BaseModel):
