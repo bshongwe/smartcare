@@ -4,7 +4,6 @@ from uuid import UUID
 from backend.app.core.database import open_connection
 from backend.app.registry.audit import write_audit
 
-
 FACILITY_COLUMNS = """
     id, external_identifier, name, facility_type, address,
     ST_Y(location::geometry) AS latitude,

@@ -5,7 +5,6 @@ from fastapi import HTTPException, status
 
 from backend.app.core.database import open_connection
 
-
 REGISTRY_ADMIN_ROLES = {"regional_admin", "platform_admin"}
 
 
