@@ -65,11 +65,3 @@ def require_facility_write_access(user_id: UUID, facility_id: UUID) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not assigned to this facility.",
         )
-
-
-def require_facility_manager_role(user_id: UUID) -> None:
-    if "facility_manager" not in _roles_for_user(user_id):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="The selected user does not have the facility manager role.",
-        )
