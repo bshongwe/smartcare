@@ -2,6 +2,7 @@ from typing import Any
 from uuid import UUID
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from backend.app.core.database import open_connection
 
@@ -44,7 +45,7 @@ def _audit(
         """,
         (
             actor_user_id, action, resource_type, resource_id, facility_id,
-            psycopg.types.json.Jsonb(metadata or {}),
+            Jsonb(metadata or {}),
         ),
     )
 
@@ -356,3 +357,33 @@ def assign_facility_manager(
             metadata={"manager_user_id": str(manager_user_id)},
         )
     return True
+
+
+
+def set_facility_active(
+    *, actor_user_id: UUID, facility_id: UUID, is_active: bool
+) -> dict[str, Any] | None:
+    with open_connection() as connection:
+        row = connection.execute(
+            """
+            UPDATE registry.facilities
+            SET is_active = %s,
+                is_published = CASE WHEN %s THEN is_published ELSE false END,
+                updated_at = now()
+            WHERE id = %s
+            RETURNING id
+            """,
+            (is_active, is_active, facility_id),
+        ).fetchone()
+        if row is None:
+            return None
+        _audit(
+            connection,
+            actor_user_id=actor_user_id,
+            action="facility.status_updated",
+            resource_type="facility",
+            resource_id=facility_id,
+            facility_id=facility_id,
+            metadata={"is_active": is_active},
+        )
+    return get_facility(facility_id, public_only=False)
