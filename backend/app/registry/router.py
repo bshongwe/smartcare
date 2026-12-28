@@ -10,7 +10,8 @@ from backend.app.registry import permissions, service
 from backend.app.registry.schemas import (
     FacilityCreate, FacilityDetailResponse, FacilityManagerAssignment,
     FacilityResponse, FacilityServiceUpdate, FacilityUpdate,
-    FacilityVerificationUpdate, ServiceCreate, ServiceResponse,
+    FacilityStatusUpdate, FacilityVerificationUpdate, ServiceCreate,
+    ServiceResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -135,6 +136,28 @@ def verify_facility(
             facility_id=facility_id,
             verification_status=payload.verification_status,
             is_published=payload.is_published,
+        )
+    except (psycopg.Error, RuntimeError):
+        raise _database_unavailable() from None
+    if facility is None:
+        raise HTTPException(status_code=404, detail="Facility not found.")
+    return facility
+
+
+@router.patch(
+    "/facilities/{facility_id}/status", response_model=FacilityResponse
+)
+def update_facility_status(
+    facility_id: UUID,
+    payload: FacilityStatusUpdate,
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    permissions.require_registry_admin(current_user["user_id"])
+    try:
+        facility = service.set_facility_active(
+            actor_user_id=current_user["user_id"],
+            facility_id=facility_id,
+            is_active=payload.is_active,
         )
     except (psycopg.Error, RuntimeError):
         raise _database_unavailable() from None
