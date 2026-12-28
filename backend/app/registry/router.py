@@ -34,6 +34,17 @@ def read_facilities(
         raise _database_unavailable() from None
 
 
+@router.get("/admin/facilities", response_model=list[FacilityResponse])
+def read_registry_facilities(
+    current_user: dict = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    permissions.require_registry_admin(current_user["user_id"])
+    try:
+        return service.list_facilities(public_only=False)
+    except (psycopg.Error, RuntimeError):
+        raise _database_unavailable() from None
+
+
 @router.get("/facilities/{facility_id}", response_model=FacilityDetailResponse)
 def read_facility(facility_id: UUID) -> dict[str, Any]:
     try:
