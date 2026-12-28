@@ -31,6 +31,10 @@ class FacilityVerificationUpdate(BaseModel):
     is_published: bool = False
 
 
+class FacilityStatusUpdate(BaseModel):
+    is_active: bool
+
+
 class FacilityResponse(BaseModel):
     id: UUID
     external_identifier: str | None
