@@ -70,7 +70,12 @@ One row per approved source definition. Key fields:
 - permission_evidence_uri and terms_reviewed_at;
 - allowed_fields — explicit allowlist; prohibited_fields — explicit exclusions;
 - attribution_text, refresh_policy;
-- is_enabled, created_at, updated_at.
+- credential_secret_ref — secret-manager key/name only, never a credential value;
+- is_enabled, created_by, updated_by, created_at, updated_at.
+
+The database constraint must prevent enabling a source unless its permission status
+is approved and permission evidence and a terms-review timestamp are present. The
+allowlist and prohibited-field lists must not overlap.
 
 Secrets and API credentials do not belong in this table or in Git. Store them in the
 runtime's secret-management facility and refer to a secret name only.
@@ -85,7 +90,8 @@ One row per attempted source import. Key fields:
 - counts for received, new, changed, unchanged, rejected and review candidates;
 - a safe error summary and adapter version.
 
-A batch is an auditable execution boundary. Re-running the same source data must not
+A batch is an auditable execution boundary. Its source identifier must match the
+source identifier on every version recorded against that batch. Re-running the same source data must not
 create duplicate source records or duplicate facilities.
 
 ### registry.source_records
@@ -108,11 +114,15 @@ not against this stable parent row.
 
 Append-only snapshots of normalized, allowlisted source fields. Key fields:
 
-- id, source_record_id, import_batch_id;
+- id, source_record_id, source_id, import_batch_id;
 - source_url, retrieved_at, source_updated_at;
-- content_hash — hash of canonical normalized allowlisted content;
-- normalized_payload — sanitized JSON containing only allowed fields;
+- content_hash — 32-byte SHA-256 digest of canonical normalized allowlisted content;
+- normalized_payload — sanitized JSON object containing only allowed fields;
 - adapter_version, created_at.
+
+The database must enforce that the source identifier on a version matches both its
+parent source record and its import batch. Version rows are append-only; database
+triggers reject UPDATE and DELETE.
 
 Do not store an unrestricted copy of the original response. Discard prohibited fields
 before persistence, logging, hashing, or error reporting. Retain immutable versions
@@ -125,7 +135,11 @@ Append-only human review decisions tied to one immutable source version. Key fie
 - id, source_record_version_id;
 - decision — approved, rejected, or ignored;
 - reviewed_by, reviewed_at, decision_note, created_at;
-- optional audit_event_id.
+- optional unique audit_event_id.
+
+Review decisions are append-only; database triggers reject UPDATE and DELETE.
+Their audit-event reference is restrictive so an audit event cannot be deleted out
+from under the decision.
 
 A review decision applies only to the referenced version. A later version must never
 inherit an earlier version's approval. If a reviewer changes a decision, append a new
@@ -135,10 +149,10 @@ created_at and then id as a tie-breaker.
 
 ### registry.facility_match_candidates
 
-A review queue for possible matches between a source record and existing facilities.
-Key fields:
+A review queue for possible matches between one exact source version and existing
+facilities. Key fields:
 
-- id, source_record_id, candidate_facility_id;
+- id, source_record_version_id, candidate_facility_id;
 - match_method — authoritative_id, exact_normalized_name_address,
   or manual_candidate;
 - match_evidence — concise, non-sensitive explanation;
@@ -154,12 +168,15 @@ is only a candidate signal; it must never silently merge records.
 An approved link between an existing SMARTCARE facility and an external source
 record. Key fields:
 
-- id, facility_id, source_record_id;
-- link_status, linked_by, linked_at;
-- optional is_primary where a source is authoritative for a defined purpose.
+- id, facility_id, source_record_id, source_record_version_id;
+- link_status — active or revoked; linked_by, linked_at;
+- revoked_by, revoked_at;
+- is_primary where a source is authoritative for a defined purpose.
 
-Enforce uniqueness so one source record cannot be linked to multiple facilities.
-Multiple source records may support one facility. Link creation must be audited.
+The version must belong to the linked source record. Enforce at most one active link
+per source record, while retaining revoked link history. Allow at most one active
+primary source link per facility. Multiple source records may support one facility.
+Link creation and revocation must be audited.
 
 ## 4. Import and review lifecycle
 
@@ -210,6 +227,12 @@ For each imported value, retain enough provenance to answer which source supplie
 which source record and version supplied it, when SMARTCARE retrieved it, when the
 source says it was updated (if supplied), whether it was reviewed and by whom, and
 whether it is stale, disputed, or superseded.
+
+The initial persistence migration stores source-version provenance and the exact
+version used for a facility link. It does not yet apply source values to facility
+columns. Before implementing value application, add a field-level provenance design
+so each changed facility field can be traced to its applied source version without
+losing prior assertions.
 
 Do not overwrite a verified facility value simply because a later source import
 differs. Create a review item and preserve both assertions. Where sources disagree,
@@ -274,7 +297,8 @@ Implement in small PRs:
 
 1. Inspect and document current registry schema, role checks, audit service, migration
    conventions and API patterns.
-2. Add source registry, import batch, source record and immutable version persistence.
+2. Add source registry, import batch, source record, immutable version, version review,
+   match candidate and facility-source link persistence.
 3. Add an adapter contract and deterministic importer with field allowlisting,
    canonical hashing and idempotent upserts.
 4. Add review and match-candidate workflow; enforce human approval and audit events.
