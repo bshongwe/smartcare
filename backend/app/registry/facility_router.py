@@ -229,7 +229,10 @@ def verify_facility(
     ):
         raise HTTPException(
             status_code=422,
-            detail="Synthetic demonstration facilities cannot be verified or published.",
+            detail=(
+                "Synthetic demonstration facilities cannot be verified "
+                "or published."
+            ),
         )
     if payload.is_published and (
         payload.verification_status != "verified"
