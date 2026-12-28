@@ -21,7 +21,7 @@ def read_services() -> list[dict[str, Any]]:
     try:
         return service.list_services(active_only=True)
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
 
 
 @router.post(
@@ -43,7 +43,7 @@ def create_service(
             status_code=409, detail="A service with this code already exists."
         ) from None
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
 
 
 @router.put(
@@ -67,7 +67,7 @@ def set_facility_service(
             values=payload.model_dump(),
         )
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
     if not updated:
         raise HTTPException(
             status_code=404,
@@ -94,7 +94,7 @@ def delete_facility_service(
             service_id=service_id,
         )
     except (psycopg.Error, RuntimeError):
-        raise _database_unavailable() from None
+        raise database_unavailable() from None
     if not removed:
         raise HTTPException(status_code=404, detail="Facility service not found.")
 
