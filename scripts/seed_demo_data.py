@@ -123,7 +123,7 @@ def seed_demo_data() -> tuple[int, int]:
                 """
                 INSERT INTO registry.services (code, name, description)
                 VALUES (%s, %s, %s)
-                ON CONFLICT (code) DO NOTHING
+                ON CONFLICT (code) DO UPDATE SET is_active = true
                 RETURNING id
                 """,
                 (code, name, description),
