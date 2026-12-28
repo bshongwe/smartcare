@@ -48,6 +48,75 @@ def test_public_facility_list_returns_only_directory_records(monkeypatch):
     assert requested == [{"public_only": True, "search": None}]
 
 
+def test_facility_search_applies_filters_and_pagination(monkeypatch):
+    facility_id = uuid4()
+    result = {
+        "items": [{**_facility(facility_id), "distance_meters": 1250.5}],
+        "total": 41,
+        "limit": 10,
+        "offset": 20,
+    }
+    requested = {}
+    monkeypatch.setattr(
+        service,
+        "search_facilities",
+        lambda **kwargs: requested.update(kwargs) or result,
+    )
+
+    response = client.get(
+        "/api/v1/facilities/search",
+        params={
+            "search": "community",
+            "facility_type": "clinic",
+            "area": "Tembisa",
+            "service_code": "primary-care",
+            "latitude": -26.0,
+            "longitude": 28.2,
+            "radius_m": 10000,
+            "limit": 10,
+            "offset": 20,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 41
+    assert response.json()["items"][0]["distance_meters"] == 1250.5
+    assert requested == {
+        "search": "community",
+        "facility_type": "clinic",
+        "area": "Tembisa",
+        "service_code": "primary-care",
+        "latitude": -26.0,
+        "longitude": 28.2,
+        "radius_m": 10000,
+        "limit": 10,
+        "offset": 20,
+    }
+
+
+def test_facility_search_requires_coordinate_pair():
+    response = client.get(
+        "/api/v1/facilities/search",
+        params={"latitude": -26.0},
+    )
+
+    assert response.status_code == 422
+
+
+def test_facility_search_validates_radius_and_page_size():
+    too_large = client.get(
+        "/api/v1/facilities/search",
+        params={"latitude": -26.0, "longitude": 28.2, "radius_m": 90000},
+    )
+    too_many = client.get(
+        "/api/v1/facilities/search",
+        params={"limit": 500},
+    )
+
+    assert too_large.status_code == 422
+    assert too_many.status_code == 422
+
+
 def test_public_facility_detail_includes_service_verification_metadata(monkeypatch):
     facility_id = uuid4()
     result = _facility(facility_id)
