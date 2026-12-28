@@ -13,6 +13,7 @@ from backend.app.registry.schemas import (
     FacilityDetailResponse,
     FacilityManagerAssignment,
     FacilityResponse,
+    FacilitySearchResponse,
     FacilityStatusUpdate,
     FacilityUpdate,
     FacilityVerificationUpdate,
@@ -28,6 +29,39 @@ def read_facilities(
 ) -> list[dict[str, Any]]:
     try:
         return service.list_facilities(public_only=True, search=search)
+    except (psycopg.Error, RuntimeError):
+        raise database_unavailable() from None
+
+
+@router.get("/facilities/search", response_model=FacilitySearchResponse)
+def search_public_facilities(
+    search: str | None = Query(default=None, max_length=120),
+    facility_type: str | None = Query(default=None, max_length=80),
+    area: str | None = Query(default=None, max_length=120),
+    service_code: str | None = Query(default=None, max_length=80),
+    latitude: float | None = Query(default=None, ge=-90, le=90),
+    longitude: float | None = Query(default=None, ge=-180, le=180),
+    radius_m: int = Query(default=5000, ge=100, le=50000),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(
+            status_code=422,
+            detail="Latitude and longitude must be provided together.",
+        )
+    try:
+        return service.search_facilities(
+            search=search,
+            facility_type=facility_type,
+            area=area,
+            service_code=service_code,
+            latitude=latitude,
+            longitude=longitude,
+            radius_m=radius_m,
+            limit=limit,
+            offset=offset,
+        )
     except (psycopg.Error, RuntimeError):
         raise database_unavailable() from None
 

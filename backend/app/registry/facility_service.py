@@ -51,6 +51,100 @@ def list_facilities(
     return [_facility_dict(row) for row in rows]
 
 
+def search_facilities(
+    *,
+    search: str | None = None,
+    facility_type: str | None = None,
+    area: str | None = None,
+    service_code: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    radius_m: int = 5000,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict[str, Any]:
+    filters = [
+        "f.is_active = true",
+        "f.is_published = true",
+        "f.verification_status = 'verified'",
+    ]
+    params: list[Any] = []
+    if search:
+        filters.append("(f.name ILIKE %s OR f.address ILIKE %s)")
+        term = f"%{search.strip()}%"
+        params.extend([term, term])
+    if facility_type:
+        filters.append("f.facility_type = %s")
+        params.append(facility_type)
+    if area:
+        filters.append("f.address ILIKE %s")
+        params.append(f"%{area.strip()}%")
+    if service_code:
+        filters.append(
+            """
+            EXISTS (
+                SELECT 1
+                FROM registry.facility_services AS fs
+                JOIN registry.services AS s ON s.id = fs.service_id
+                WHERE fs.facility_id = f.id
+                  AND s.code = %s
+                  AND s.is_active = true
+            )
+            """
+        )
+        params.append(service_code)
+    if latitude is not None and longitude is not None:
+        point = "ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography"
+        filters.append(
+            f"f.location IS NOT NULL AND "
+            f"ST_DWithin(f.location, {point}, %s)"
+        )
+        params.extend([longitude, latitude, radius_m])
+
+    where = "WHERE " + " AND ".join(filters)
+    distance_select = "NULL::double precision"
+    select_params: list[Any] = []
+    order_by = "f.name"
+    if latitude is not None and longitude is not None:
+        point = "ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography"
+        distance_select = f"ST_Distance(f.location, {point})"
+        select_params.extend([longitude, latitude])
+        order_by = "distance_meters, f.name"
+
+    with open_connection() as connection:
+        total = connection.execute(
+            f"""
+            SELECT count(*)
+            FROM registry.facilities AS f
+            {where}
+            """,
+            params,
+        ).fetchone()[0]
+        rows = connection.execute(
+            f"""
+            SELECT {FACILITY_COLUMNS}, {distance_select} AS distance_meters
+            FROM registry.facilities AS f
+            {where}
+            ORDER BY {order_by}
+            LIMIT %s OFFSET %s
+            """,
+            [*select_params, *params, limit, offset],
+        ).fetchall()
+
+    keys = (
+        "id", "external_identifier", "name", "facility_type", "address",
+        "latitude", "longitude", "phone", "verification_status",
+        "source_name", "source_verified_at", "is_active", "is_published",
+        "created_at", "updated_at", "distance_meters",
+    )
+    return {
+        "items": [dict(zip(keys, row, strict=True)) for row in rows],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
 def get_facility(
     facility_id: UUID, *, public_only: bool = True
 ) -> dict[str, Any] | None:

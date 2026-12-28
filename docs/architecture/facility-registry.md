@@ -37,11 +37,33 @@ Ekurhuleni pilot registry. Before SMARTCARE expands to multiple regions, add
 explicit region membership and enforce it in every regional administrator query
 and mutation.
 
+## Public discovery API
+
+`GET /api/v1/facilities/search` supports:
+- `search`: partial facility-name or address match.
+- `facility_type`: exact facility-type filter.
+- `area`: partial address match.
+- `service_code`: only facilities associated with an active catalogue service.
+- `latitude` and `longitude`: supplied together to enable nearby search.
+- `radius_m`: radius in metres, 100–50,000; defaults to 5,000 metres.
+- `limit` and `offset`: bounded pagination (1–100 results per page).
+
+The response contains `items`, `total`, `limit`, and `offset`. When nearby
+search is requested, items include `distance_meters` and are ordered by distance.
+Search uses PostGIS geography distance calculations and excludes facilities
+without coordinates from radius-based results.
+
+The existing `GET /api/v1/facilities` list endpoint remains available for
+backward compatibility. Both public endpoints enforce the same active,
+published, verified visibility rules. Search results do not treat service
+availability as a live guarantee; clients must show its verification timestamp.
+
 ## API surface
 
 ### Public
 
 - `GET /api/v1/facilities?search=`
+- `GET /api/v1/facilities/search`
 - `GET /api/v1/facilities/{facility_id}`
 - `GET /api/v1/services`
 
@@ -67,9 +89,18 @@ same database transaction as the change.
 
 - Facility coordinates are stored as PostGIS geography points; API coordinates
   are latitude and longitude.
-- Public directory listing is currently capped at 100 facilities and the active
-  service catalogue at 200 services. Add pagination before scaling beyond the
-  pilot dataset.
+- The public service catalogue is currently capped at 200 services.
 - The current service verification timestamp records the time an authorised
   facility manager or registry administrator attested to the status. It is not
   an external source freshness guarantee.
+
+## Synthetic demo data policy
+
+Seed records must use clearly fictitious facility names and an explicit
+`Synthetic demonstration data — not a real facility` source label. They must
+remain unverified and unpublished by default. Do not set `verification_status`
+to `verified` or publish synthetic facilities merely to make them appear in
+public search. A later demonstration mode must expose synthetic data with a
+persistent, prominent demo label and must remain separate from the real public
+directory. No real Ekurhuleni facility names, addresses, phone numbers, or
+coordinates should be fabricated.

@@ -53,6 +53,17 @@ class FacilityResponse(BaseModel):
     updated_at: datetime
 
 
+class FacilitySearchItem(FacilityResponse):
+    distance_meters: float | None = None
+
+
+class FacilitySearchResponse(BaseModel):
+    items: list[FacilitySearchItem]
+    total: int
+    limit: int
+    offset: int
+
+
 class ServiceCreate(BaseModel):
     code: str = Field(
         min_length=2,
