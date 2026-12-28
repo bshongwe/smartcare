@@ -10,8 +10,8 @@ from uuid import uuid4
 
 import pytest
 
-from backend.app.core.config import Settings
 from backend.app.core import database
+from backend.app.core.config import Settings
 from backend.app.registry.facility_service import search_facilities
 
 pytestmark = pytest.mark.skipif(
