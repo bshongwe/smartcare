@@ -94,12 +94,15 @@ One stable row per external source record, unique by (source_id, external_record
 Key fields:
 
 - id, source_id, external_record_id;
-- latest_version_id;
-- workflow_status — pending, review_required, approved, rejected, ignored;
+- latest_version_id — pointer to the newest observed version;
+- applied_version_id — nullable pointer to the exact version last applied;
+- workflow_status — operational summary only; never an approval authority;
 - first_seen_at, last_seen_at;
 - created_at, updated_at.
 
-A source record is not itself a public facility.
+A source record is not itself a public facility. Its workflow status must not grant
+permission to apply a payload. Approval is recorded against an immutable version,
+not against this stable parent row.
 
 ### registry.source_record_versions
 
@@ -114,6 +117,20 @@ Append-only snapshots of normalized, allowlisted source fields. Key fields:
 Do not store an unrestricted copy of the original response. Discard prohibited fields
 before persistence, logging, hashing, or error reporting. Retain immutable versions
 for audit and change review.
+
+### registry.source_record_reviews
+
+Append-only human review decisions tied to one immutable source version. Key fields:
+
+- id, source_record_version_id;
+- decision — approved, rejected, or ignored;
+- reviewed_by, reviewed_at, decision_note;
+- optional audit_event_id.
+
+A review decision applies only to the referenced version. A later version must never
+inherit an earlier version's approval. If a reviewer changes a decision, append a new
+review decision; do not rewrite the historical decision. The effective decision for
+application is the latest decision for that exact version.
 
 ### registry.facility_match_candidates
 
@@ -155,14 +172,22 @@ Multiple source records may support one facility. Link creation must be audited.
 5. **Fingerprint:** canonicalise normalized payload and calculate a content hash.
 6. **Upsert source record:** identify it by (source_id, external_record_id).
 7. **Version:** create a new immutable version only when the content hash changes.
+   When a new version is created, set the parent workflow summary to
+   `review_required`; do not copy or carry forward any prior decision.
 8. **Classify:** report new, changed, unchanged, invalid, and potential duplicate
    records. Do not create or update a public facility at this stage.
 9. **Match:** propose matches using authoritative identifiers first. Name/address
    matching may create review candidates only.
-10. **Review:** an authorised registry administrator approves, rejects, or defers
-    each record and match. Record reviewer, timestamp and decision.
-11. **Apply:** after approval, create or update the SMARTCARE facility through the
-    existing domain service, preserve its internal UUID, and attach source linkage.
+10. **Review:** an authorised registry administrator records an append-only decision
+    against the exact source version being reviewed, including reviewer and time.
+    Match decisions remain separately scoped to their match candidate.
+11. **Apply:** in one transaction, require that the requested version is still the
+    source record's `latest_version_id` and that its latest version-specific review
+    decision is `approved`. Lock or otherwise protect the source record/version
+    during this check and application. Apply only that version through the existing
+    domain service, preserve the facility's internal UUID, attach source linkage,
+    and record the exact `applied_version_id`. A newer version arriving before
+    application makes the older version ineligible for application.
 12. **Verify and publish:** follow the existing independent verification and
     publication workflow. Import approval alone does not publish a facility.
 
@@ -173,6 +198,12 @@ without duplicating records or losing prior versions.
 
 The source version is evidence of what a source reported at a particular time; it is
 not proof that the value is currently true.
+
+Approval is version-specific. The stable source-record row's `workflow_status` is
+only a queue/display summary and must never be used as the authorization check for
+applying data. The apply operation must verify, transactionally, that the exact
+version is still the latest observed version and has an effective `approved` review
+decision. The exact version applied must be retained for audit and replay analysis.
 
 For each imported value, retain enough provenance to answer which source supplied it,
 which source record and version supplied it, when SMARTCARE retrieved it, when the
@@ -261,7 +292,14 @@ Do not combine this work with unrelated module implementation or broad refactori
 - Only allowlisted fields can enter persisted source snapshots.
 - Staff personal data and patient data are excluded, including from logs and errors.
 - Repeated imports are idempotent.
-- Changed source content creates a new immutable version.
+- Changed source content creates a new immutable version and sets the parent
+  workflow summary to `review_required`.
+- Every version requires its own explicit review decision; approvals never transfer
+  between versions.
+- A version cannot be applied unless it is still the latest version and its latest
+  version-specific review decision is approved.
+- The exact applied version is recorded, and application is atomic with its approval
+  check.
 - Duplicate candidates are visible and never silently merged.
 - Review and linkage actions are role-scoped and audited.
 - Import approval cannot bypass facility verification or publication checks.
