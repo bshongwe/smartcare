@@ -50,7 +50,11 @@ class FacilityResponse(BaseModel):
 
 
 class ServiceCreate(BaseModel):
-    code: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    code: str = Field(
+        min_length=2,
+        max_length=80,
+        pattern=r"^[a-z0-9][a-z0-9_-]*$",
+    )
     name: str = Field(min_length=2, max_length=160)
     description: str | None = Field(default=None, max_length=1000)
 
@@ -66,7 +70,10 @@ class ServiceResponse(BaseModel):
 
 class FacilityServiceUpdate(BaseModel):
     availability_status: Literal[
-        "unverified", "available", "unavailable", "temporarily_unavailable"
+        "unverified",
+        "available",
+        "unavailable",
+        "temporarily_unavailable",
     ] = "unverified"
     source_name: str | None = Field(default=None, max_length=160)
     source_updated_at: datetime | None = None
@@ -85,7 +92,7 @@ class FacilityServiceResponse(BaseModel):
 
 
 class FacilityDetailResponse(FacilityResponse):
-    services: list[FacilityServiceResponse] = []
+    services: list[FacilityServiceResponse] = Field(default_factory=list)
 
 
 class FacilityManagerAssignment(BaseModel):
