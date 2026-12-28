@@ -1,0 +1,167 @@
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from backend.app.identity.dependencies import get_current_user
+from backend.app.main import app
+from backend.app.registry import permissions, schemas, service
+
+client = TestClient(app)
+
+
+def _facility(facility_id):
+    return {
+        "id": facility_id,
+        "external_identifier": None,
+        "name": "Demo Community Health Centre",
+        "facility_type": "clinic",
+        "address": "Ekurhuleni, Gauteng",
+        "latitude": -26.2,
+        "longitude": 28.1,
+        "phone": None,
+        "verification_status": "verified",
+        "source_name": "Synthetic demo data",
+        "source_verified_at": None,
+        "is_active": True,
+        "is_published": True,
+        "created_at": "2026-12-28T00:00:00Z",
+        "updated_at": "2026-12-28T00:00:00Z",
+    }
+
+
+def test_public_facility_list_returns_only_directory_records(monkeypatch):
+    facility_id = uuid4()
+    requested = []
+    monkeypatch.setattr(
+        service,
+        "list_facilities",
+        lambda **kwargs: requested.append(kwargs) or [_facility(facility_id)],
+    )
+
+    response = client.get("/api/v1/facilities")
+
+    assert response.status_code == 200
+    assert response.json()[0]["id"] == str(facility_id)
+    assert requested == [{"public_only": True, "search": None}]
+
+
+def test_public_facility_detail_includes_service_verification_metadata(monkeypatch):
+    facility_id = uuid4()
+    result = _facility(facility_id)
+    result["services"] = [
+        {
+            "id": uuid4(),
+            "code": "primary-care",
+            "name": "Primary care",
+            "description": None,
+            "availability_status": "unverified",
+            "source_name": None,
+            "source_updated_at": None,
+            "verified_at": None,
+        }
+    ]
+    monkeypatch.setattr(
+        service, "get_facility", lambda requested_id, **kwargs: result
+    )
+
+    response = client.get(f"/api/v1/facilities/{facility_id}")
+
+    assert response.status_code == 200
+    assert response.json()["services"][0]["availability_status"] == "unverified"
+
+
+def test_unpublished_facility_is_not_found_publicly(monkeypatch):
+    monkeypatch.setattr(service, "get_facility", lambda *args, **kwargs: None)
+
+    response = client.get(f"/api/v1/facilities/{uuid4()}")
+
+    assert response.status_code == 404
+
+
+def test_facility_create_requires_authentication():
+    response = client.post(
+        "/api/v1/facilities",
+        json={"name": "Demo Clinic", "facility_type": "clinic"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_facility_create_requires_registry_admin(monkeypatch):
+    user_id = uuid4()
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": user_id}
+    monkeypatch.setattr(permissions, "require_registry_admin", lambda user: None)
+    monkeypatch.setattr(
+        service, "create_facility", lambda **kwargs: _facility(uuid4())
+    )
+    try:
+        response = client.post(
+            "/api/v1/facilities",
+            json={"name": "Demo Clinic", "facility_type": "clinic"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+
+
+def test_facility_write_scope_is_enforced(monkeypatch):
+    user_id, facility_id = uuid4(), uuid4()
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": user_id}
+
+    def deny(actor, facility):
+        raise HTTPException(
+            status_code=403, detail="You are not assigned to this facility."
+        )
+
+    monkeypatch.setattr(permissions, "require_facility_write_access", deny)
+    try:
+        response = client.put(
+            f"/api/v1/facilities/{facility_id}",
+            json={"name": "Demo Clinic", "facility_type": "clinic"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 403
+
+
+def test_verification_cannot_publish_unverified_facility(monkeypatch):
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": uuid4()}
+    monkeypatch.setattr(permissions, "require_registry_admin", lambda user: None)
+    try:
+        response = client.patch(
+            f"/api/v1/facilities/{uuid4()}/verification",
+            json={"verification_status": "pending", "is_published": True},
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 422
+
+
+def test_admin_facility_listing_requires_registry_admin(monkeypatch):
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": uuid4()}
+
+    def deny(user_id):
+        raise HTTPException(status_code=403, detail="Forbidden.")
+
+    monkeypatch.setattr(permissions, "require_registry_admin", deny)
+    try:
+        response = client.get("/api/v1/admin/facilities")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 403
+
+
+def test_facility_coordinates_must_be_supplied_together():
+    with pytest.raises(ValidationError):
+        schemas.FacilityCreate(
+            name="Demo Clinic",
+            facility_type="clinic",
+            latitude=-26.2,
+        )
