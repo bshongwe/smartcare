@@ -210,6 +210,17 @@ def test_synthetic_facilities_are_separate_from_public_directory(monkeypatch):
                     """,
                     (facility_id,),
                 )
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with database.open_connection() as connection:
+                connection.execute(
+                    """
+                    UPDATE registry.facilities
+                    SET data_origin = 'official'
+                    WHERE id = %s
+                    """,
+                    (facility_id,),
+                )
     finally:
         with database.open_connection() as connection:
             if facility_id is not None:
