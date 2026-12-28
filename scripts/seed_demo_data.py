@@ -9,86 +9,101 @@ from backend.app.core.database import open_connection
 
 DEMO_SOURCE = "Synthetic demonstration data — not a real facility"
 
+SERVICE_DESCRIPTION = "Synthetic service category for demonstration."
+
 SERVICES = (
-    ("primary-care", "Primary care", "Synthetic service category for demonstration."),
-    ("maternal-child-health", "Maternal and child health", "Synthetic service category for demonstration."),
-    ("immunisation", "Immunisation", "Synthetic service category for demonstration."),
-    ("chronic-care", "Chronic care follow-up", "Synthetic service category for demonstration."),
-    ("family-planning", "Family planning", "Synthetic service category for demonstration."),
-    ("hiv-support", "HIV support", "Synthetic service category for demonstration."),
-    ("tb-support", "TB support", "Synthetic service category for demonstration."),
-    ("emergency-services", "Emergency services", "Synthetic service category for demonstration."),
+    ("primary-care", "Primary care", SERVICE_DESCRIPTION),
+    ("maternal-child-health", "Maternal and child health", SERVICE_DESCRIPTION),
+    ("immunisation", "Immunisation", SERVICE_DESCRIPTION),
+    ("chronic-care", "Chronic care follow-up", SERVICE_DESCRIPTION),
+    ("family-planning", "Family planning", SERVICE_DESCRIPTION),
+    ("hiv-support", "HIV support", SERVICE_DESCRIPTION),
+    ("tb-support", "TB support", SERVICE_DESCRIPTION),
+    ("emergency-services", "Emergency services", SERVICE_DESCRIPTION),
 )
+
+DEMO_LOCATION_PREFIX = "Synthetic demonstration location"
+DEMO_AREA_LABEL = "Ekurhuleni pilot context"
 
 FACILITIES = (
     (
         "SMARTCARE-DEMO-FAC-001",
         "SMARTCARE Demo Primary Care Centre 01",
         "clinic",
-        "Synthetic demonstration location 01 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 01 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("primary-care", "immunisation", "family-planning"),
     ),
     (
         "SMARTCARE-DEMO-FAC-002",
         "SMARTCARE Demo Community Health Centre 02",
         "community_health_centre",
-        "Synthetic demonstration location 02 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 02 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("primary-care", "maternal-child-health", "immunisation", "chronic-care"),
     ),
     (
         "SMARTCARE-DEMO-FAC-003",
         "SMARTCARE Demo Chronic Care Clinic 03",
         "clinic",
-        "Synthetic demonstration location 03 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 03 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("chronic-care", "primary-care"),
     ),
     (
         "SMARTCARE-DEMO-FAC-004",
         "SMARTCARE Demo Maternal Health Centre 04",
         "community_health_centre",
-        "Synthetic demonstration location 04 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 04 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("maternal-child-health", "family-planning"),
     ),
     (
         "SMARTCARE-DEMO-FAC-005",
         "SMARTCARE Demo Wellness Clinic 05",
         "clinic",
-        "Synthetic demonstration location 05 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 05 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("primary-care", "hiv-support", "tb-support"),
     ),
     (
         "SMARTCARE-DEMO-FAC-006",
         "SMARTCARE Demo District Hospital 06",
         "hospital",
-        "Synthetic demonstration location 06 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 06 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("emergency-services", "maternal-child-health", "primary-care"),
     ),
     (
         "SMARTCARE-DEMO-FAC-007",
         "SMARTCARE Demo Community Clinic 07",
         "clinic",
-        "Synthetic demonstration location 07 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 07 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("primary-care", "immunisation"),
     ),
     (
         "SMARTCARE-DEMO-FAC-008",
         "SMARTCARE Demo Outpatient Centre 08",
         "clinic",
-        "Synthetic demonstration location 08 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 08 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("primary-care", "chronic-care"),
     ),
     (
         "SMARTCARE-DEMO-FAC-009",
         "SMARTCARE Demo Family Health Centre 09",
         "community_health_centre",
-        "Synthetic demonstration location 09 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 09 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("maternal-child-health", "family-planning", "immunisation"),
     ),
     (
         "SMARTCARE-DEMO-FAC-010",
         "SMARTCARE Demo Health Centre 10",
         "community_health_centre",
-        "Synthetic demonstration location 10 — not a real address (Ekurhuleni pilot context)",
+        f"{DEMO_LOCATION_PREFIX} 10 — not a real address "
+        f"({DEMO_AREA_LABEL})",
         ("primary-care", "chronic-care", "hiv-support"),
     ),
 )
