@@ -64,7 +64,10 @@ def validate_source_policy(policy: SourcePolicy) -> None:
         raise ValueError("Source is disabled.")
     if policy.permission_status != "approved":
         raise ValueError("Source permission is not approved.")
-    if not policy.permission_evidence_uri or not policy.permission_evidence_uri.strip():
+    if (
+        not policy.permission_evidence_uri
+        or not policy.permission_evidence_uri.strip()
+    ):
         raise ValueError("Source permission evidence is missing.")
     if policy.terms_reviewed_at is None:
         raise ValueError("Source terms have not been reviewed.")
