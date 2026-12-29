@@ -27,7 +27,10 @@ def test_postgis_nearby_search_filters_orders_and_excludes_missing_location(
     monkeypatch.setattr(
         database,
         "get_settings",
-        lambda: Settings(database_url=database_url),
+        lambda: Settings(
+            database_url=database_url,
+            db_connect_timeout_seconds=20,
+            ),
     )
 
     suffix = uuid4().hex
