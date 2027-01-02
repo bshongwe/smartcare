@@ -1,5 +1,6 @@
 """Opt-in integration checks for governed source-catalog persistence."""
 
+from datetime import UTC, datetime
 from os import environ
 from uuid import uuid4
 
@@ -48,9 +49,7 @@ def test_source_registration_persists_governance_and_audit(monkeypatch):
         access_method="manual",
         permission_status="approved",
         permission_evidence_uri="https://example.invalid/permission",
-        terms_reviewed_at=__import__("datetime").datetime.now(
-            __import__("datetime").UTC
-        ),
+        terms_reviewed_at=datetime.now(UTC),
         allowed_fields=frozenset({"name", "address"}),
         prohibited_fields=frozenset({"staff_email"}),
         attribution_text="Test source attribution",
