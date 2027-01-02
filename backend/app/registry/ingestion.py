@@ -43,6 +43,7 @@ class PreparedSourceRecord:
     """Detached source snapshot and its canonical comparison fingerprint."""
 
     external_record_id: str
+    source_payload: Mapping[str, object]
     normalized_payload: Mapping[str, object]
     content_hash: bytes
     source_url: str | None
@@ -121,7 +122,7 @@ def prepare_source_record(
         raise TypeError("Source record fields must be a mapping.")
 
     source_payload: dict[str, object] = {}
-    comparison_payload: dict[str, object] = {}
+    normalized_payload: dict[str, object] = {}
     for field in sorted(policy.allowed_fields):
         if field not in record.fields:
             continue
@@ -131,12 +132,15 @@ def prepare_source_record(
                 f"Source field '{field}' contains an unsupported non-scalar value."
             )
         source_payload[field] = value
-        comparison_payload[field] = value.strip() if isinstance(value, str) else value
+        normalized_payload[field] = (
+            value.strip() if isinstance(value, str) else value
+        )
 
-    canonical = _canonical_payload(comparison_payload)
+    canonical = _canonical_payload(normalized_payload)
     return PreparedSourceRecord(
         external_record_id=external_record_id,
-        normalized_payload=MappingProxyType(source_payload),
+        source_payload=MappingProxyType(source_payload),
+        normalized_payload=MappingProxyType(normalized_payload),
         content_hash=hashlib.sha256(canonical).digest(),
         source_url=record.source_url,
         source_updated_at=record.source_updated_at,
