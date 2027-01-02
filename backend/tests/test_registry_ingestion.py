@@ -67,9 +67,13 @@ def test_preparation_discards_unapproved_and_personal_fields():
     )
 
     assert prepared.external_record_id == "facility-123"
-    assert dict(prepared.normalized_payload) == {
+    assert dict(prepared.source_payload) == {
         "address": "  Main Road  ",
         "name": "  Ekurhuleni Clinic  ",
+    }
+    assert dict(prepared.normalized_payload) == {
+        "address": "Main Road",
+        "name": "Ekurhuleni Clinic",
     }
     assert prepared.content_hash == approved_only.content_hash
 
@@ -88,8 +92,10 @@ def test_hash_is_stable_for_equivalent_field_order_and_whitespace():
     )
 
     assert first.content_hash == second.content_hash
+    assert first.source_payload["name"] == "Clinic"
+    assert second.source_payload["name"] == "  Clinic  "
     assert first.normalized_payload["name"] == "Clinic"
-    assert second.normalized_payload["name"] == "  Clinic  "
+    assert second.normalized_payload["name"] == "Clinic"
 
 
 def test_hash_changes_when_allowlisted_content_changes():
@@ -142,8 +148,11 @@ def test_prepared_payload_is_detached_and_immutable():
 
     source_fields["name"] = "Changed after preparation"
 
+    assert prepared.source_payload["name"] == "Clinic"
     assert prepared.normalized_payload["name"] == "Clinic"
     assert prepared.content_hash == original_hash
+    with pytest.raises(TypeError):
+        prepared.source_payload["name"] = "Mutated"  # type: ignore[index]
     with pytest.raises(TypeError):
         prepared.normalized_payload["name"] = "Mutated"  # type: ignore[index]
 
