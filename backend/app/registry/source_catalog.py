@@ -1,4 +1,4 @@
-""""Validated source-catalog definitions for authoritative registry onboarding."""
+"""Validated source-catalog definitions for authoritative registry onboarding."""
 
 from __future__ import annotations
 
@@ -54,25 +54,44 @@ class SourceRegistration:
     reviewed_by: str | None = None
 
 
+def _has_credential_query(parsed_query: str) -> bool:
+    for key, _ in parse_qsl(parsed_query, keep_blank_values=True):
+        normalized = re.sub(r"[-_]", "", key).lower()
+        if normalized in _CREDENTIAL_QUERY_KEYS:
+            return True
+        if normalized.endswith(
+            (
+                "apikey",
+                "accesskey",
+                "accesstoken",
+                "authorization",
+                "clientsecret",
+                "credential",
+                "password",
+                "secret",
+                "signature",
+                "token",
+            )
+        ):
+            return True
+    return False
+
+
 def _validate_web_uri(value: str, label: str) -> None:
     try:
         parsed = urlsplit(value)
         hostname = parsed.hostname
-        parsed.port
+        _ = parsed.port
     except ValueError as exc:
         raise ValueError(f"{label} must be a valid HTTP(S) URL.") from exc
 
-    credential_query = any(
-        re.sub(r"[-_]", "", key).lower() in _CREDENTIAL_QUERY_KEYS
-        for key, _ in parse_qsl(parsed.query, keep_blank_values=True)
-    )
     if (
         parsed.scheme not in {"https", "http"}
         or not parsed.netloc
         or not hostname
         or parsed.username is not None
         or parsed.password is not None
-        or credential_query
+        or _has_credential_query(parsed.query)
     ):
         raise ValueError(f"{label} must be an HTTP(S) URL without credentials.")
 
