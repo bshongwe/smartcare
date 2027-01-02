@@ -45,6 +45,13 @@ def test_source_policy_rejects_overlapping_field_lists():
 
 
 def test_preparation_discards_unapproved_and_personal_fields():
+    approved_only = prepare_source_record(
+        SourceRecord(
+            "facility-123",
+            {"name": "  Ekurhuleni Clinic  ", "address": "  Main Road  "},
+        ),
+        policy=policy(),
+    )
     prepared = prepare_source_record(
         SourceRecord(
             external_record_id="  facility-123  ",
@@ -60,25 +67,29 @@ def test_preparation_discards_unapproved_and_personal_fields():
     )
 
     assert prepared.external_record_id == "facility-123"
-    assert prepared.normalized_payload == {
-        "address": "Main Road",
-        "name": "Ekurhuleni Clinic",
+    assert dict(prepared.normalized_payload) == {
+        "address": "  Main Road  ",
+        "name": "  Ekurhuleni Clinic  ",
     }
-    assert b"private-number" not in prepared.content_hash
-    assert b"person@example.invalid" not in prepared.content_hash
+    assert prepared.content_hash == approved_only.content_hash
 
 
-def test_hash_is_stable_for_equivalent_field_order():
+def test_hash_is_stable_for_equivalent_field_order_and_whitespace():
     first = prepare_source_record(
         SourceRecord("facility-123", {"name": "Clinic", "address": "Main Road"}),
         policy=policy(),
     )
     second = prepare_source_record(
-        SourceRecord("facility-123", {"address": "Main Road", "name": "Clinic"}),
+        SourceRecord(
+            "facility-123",
+            {"address": "  Main Road  ", "name": "  Clinic  "},
+        ),
         policy=policy(),
     )
 
     assert first.content_hash == second.content_hash
+    assert first.normalized_payload["name"] == "Clinic"
+    assert second.normalized_payload["name"] == "  Clinic  "
 
 
 def test_hash_changes_when_allowlisted_content_changes():
@@ -94,12 +105,47 @@ def test_hash_changes_when_allowlisted_content_changes():
     assert first.content_hash != second.content_hash
 
 
-def test_unsupported_values_are_rejected_without_echoing_payload():
-    with pytest.raises(ValueError, match="unsupported field values"):
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"staff_mobile": "private-number"},
+        ["nested", "value"],
+        ("nested", "value"),
+        object(),
+        float("nan"),
+        float("inf"),
+    ],
+)
+def test_non_scalar_or_non_finite_values_are_rejected(value):
+    with pytest.raises(ValueError, match="unsupported non-scalar"):
         prepare_source_record(
-            SourceRecord("facility-123", {"name": object()}),
+            SourceRecord("facility-123", {"address": value}),
             policy=policy(),
         )
+
+
+def test_non_mapping_fields_raise_type_error():
+    with pytest.raises(TypeError, match="must be a mapping"):
+        prepare_source_record(
+            SourceRecord("facility-123", None),  # type: ignore[arg-type]
+            policy=policy(),
+        )
+
+
+def test_prepared_payload_is_detached_and_immutable():
+    source_fields = {"name": "Clinic"}
+    prepared = prepare_source_record(
+        SourceRecord("facility-123", source_fields),
+        policy=policy(),
+    )
+    original_hash = prepared.content_hash
+
+    source_fields["name"] = "Changed after preparation"
+
+    assert prepared.normalized_payload["name"] == "Clinic"
+    assert prepared.content_hash == original_hash
+    with pytest.raises(TypeError):
+        prepared.normalized_payload["name"] = "Mutated"  # type: ignore[index]
 
 
 def test_missing_external_identifier_is_rejected():
