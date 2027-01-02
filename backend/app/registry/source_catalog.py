@@ -62,6 +62,7 @@ def _has_credential_query(parsed_query: str) -> bool:
         if normalized.endswith(
             (
                 "apikey",
+                "auth",
                 "accesskey",
                 "accesstoken",
                 "authorization",
