@@ -65,17 +65,22 @@ def test_source_provenance_schema_enforces_version_scoped_immutable_evidence(
                 INSERT INTO registry.data_sources (
                     code, name, owner, landing_url, access_method,
                     permission_status, permission_evidence_uri,
-                    terms_reviewed_at, allowed_fields, is_enabled
+                    terms_reviewed_at, allowed_fields, permitted_use,
+                    attribution_text, refresh_policy,
+                    permission_reviewed_by, is_enabled
                 )
                 VALUES (
                     %s, 'Integration source', 'SMARTCARE test',
                     'https://example.invalid/source', 'manual',
                     'approved', 'test://permission-evidence', now(),
-                    ARRAY['name', 'address'], true
+                    ARRAY['name', 'address'], 'Integration test only',
+                    'Test source attribution',
+                    '{"expectation": "Review quarterly"}'::jsonb,
+                    %s, true
                 )
                 RETURNING id
                 """,
-                (f"test-source-{suffix}",),
+                (f"test-source-{suffix}", user_id),
             ).fetchone()[0]
 
             batch_id = connection.execute(
