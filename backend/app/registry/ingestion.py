@@ -11,6 +11,8 @@ import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from math import isfinite
+from types import MappingProxyType
 from typing import Protocol
 
 
@@ -38,10 +40,10 @@ class SourcePolicy:
 
 @dataclass(frozen=True, slots=True)
 class PreparedSourceRecord:
-    """Sanitized source record ready for idempotent persistence."""
+    """Detached source snapshot and its canonical comparison fingerprint."""
 
     external_record_id: str
-    normalized_payload: dict[str, object]
+    normalized_payload: Mapping[str, object]
     content_hash: bytes
     source_url: str | None
     source_updated_at: datetime | None
@@ -98,33 +100,43 @@ def _canonical_payload(payload: Mapping[str, object]) -> bytes:
     return encoded.encode("utf-8")
 
 
+def _is_supported_scalar(value: object) -> bool:
+    if value is None or isinstance(value, (str, bool, int)):
+        return True
+    return isinstance(value, float) and isfinite(value)
+
+
 def prepare_source_record(
     record: SourceRecord,
     *,
     policy: SourcePolicy,
 ) -> PreparedSourceRecord:
-    """Discard every field outside the approved allowlist and fingerprint it."""
+    """Allowlist scalar values, preserve them, and hash canonical equivalents."""
     validate_source_policy(policy)
 
     external_record_id = record.external_record_id.strip()
     if not external_record_id:
         raise ValueError("Source record identifier is missing.")
     if not isinstance(record.fields, Mapping):
-        raise ValueError("Source record fields must be an object.")
+        raise TypeError("Source record fields must be a mapping.")
 
-    payload: dict[str, object] = {}
+    source_payload: dict[str, object] = {}
+    comparison_payload: dict[str, object] = {}
     for field in sorted(policy.allowed_fields):
         if field not in record.fields:
             continue
         value = record.fields[field]
-        if isinstance(value, str):
-            value = value.strip()
-        payload[field] = value
+        if not _is_supported_scalar(value):
+            raise ValueError(
+                f"Source field '{field}' contains an unsupported non-scalar value."
+            )
+        source_payload[field] = value
+        comparison_payload[field] = value.strip() if isinstance(value, str) else value
 
-    canonical = _canonical_payload(payload)
+    canonical = _canonical_payload(comparison_payload)
     return PreparedSourceRecord(
         external_record_id=external_record_id,
-        normalized_payload=payload,
+        normalized_payload=MappingProxyType(source_payload),
         content_hash=hashlib.sha256(canonical).digest(),
         source_url=record.source_url,
         source_updated_at=record.source_updated_at,
