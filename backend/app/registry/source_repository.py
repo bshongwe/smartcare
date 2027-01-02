@@ -60,7 +60,7 @@ def create_source(
                 source.permission_status,
                 source.permission_evidence_uri,
                 source.terms_reviewed_at,
-                source.reviewed_by,
+                UUID(source.reviewed_by) if source.reviewed_by else None,
                 list(sorted(source.allowed_fields)),
                 list(sorted(source.prohibited_fields)),
                 source.attribution_text,
