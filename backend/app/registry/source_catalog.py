@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 AccessMethod = Literal["manual", "file", "rest", "gis", "standards_api"]
 PermissionStatus = Literal["pending", "approved", "restricted", "denied", "expired"]
@@ -14,6 +14,20 @@ PermissionStatus = Literal["pending", "approved", "restricted", "denied", "expir
 _SOURCE_CODE = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 _ACCESS_METHODS = {"manual", "file", "rest", "gis", "standards_api"}
 _PERMISSION_STATUSES = {"pending", "approved", "restricted", "denied", "expired"}
+_CREDENTIAL_QUERY_KEYS = {
+    "apikey",
+    "accesskey",
+    "accesstoken",
+    "auth",
+    "authorization",
+    "clientsecret",
+    "credential",
+    "key",
+    "password",
+    "secret",
+    "signature",
+    "token",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,13 +54,45 @@ class SourceRegistration:
     reviewed_by: str | None = None
 
 
+def _has_credential_query(parsed_query: str) -> bool:
+    for key, _ in parse_qsl(parsed_query, keep_blank_values=True):
+        normalized = re.sub(r"[-_]", "", key).lower()
+        if normalized in _CREDENTIAL_QUERY_KEYS:
+            return True
+        if normalized.endswith(
+            (
+                "apikey",
+                "auth",
+                "accesskey",
+                "accesstoken",
+                "authorization",
+                "clientsecret",
+                "credential",
+                "password",
+                "secret",
+                "signature",
+                "token",
+            )
+        ):
+            return True
+    return False
+
+
 def _validate_web_uri(value: str, label: str) -> None:
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a valid HTTP(S) URL.") from exc
+
     if (
         parsed.scheme not in {"https", "http"}
         or not parsed.netloc
+        or not hostname
         or parsed.username is not None
         or parsed.password is not None
+        or _has_credential_query(parsed.query)
     ):
         raise ValueError(f"{label} must be an HTTP(S) URL without credentials.")
 
@@ -88,7 +134,9 @@ def validate_source_registration(source: SourceRegistration) -> None:
         if not source.permission_evidence_uri:
             raise ValueError("Approved source requires permission evidence.")
         _validate_web_uri(source.permission_evidence_uri, "Permission evidence")
-        if source.terms_reviewed_at is None or source.reviewed_by is None:
+        if not source.terms_reviewed_at:
+            raise ValueError("Approved source requires a terms review and reviewer.")
+        if not source.reviewed_by or not source.reviewed_by.strip():
             raise ValueError("Approved source requires a terms review and reviewer.")
 
     if source.is_enabled:

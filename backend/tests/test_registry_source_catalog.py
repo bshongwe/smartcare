@@ -48,6 +48,19 @@ def test_approved_source_requires_evidence_and_reviewer():
     validate_source_registration(approved)
 
 
+@pytest.mark.parametrize("reviewed_by", ["", " ", "   "])
+def test_approved_source_requires_nonblank_reviewer(reviewed_by):
+    with pytest.raises(ValueError, match="terms review and reviewer"):
+        validate_source_registration(
+            registration(
+                permission_status="approved",
+                permission_evidence_uri="https://example.org/permission",
+                terms_reviewed_at=datetime(2026, 12, 1, tzinfo=UTC),
+                reviewed_by=reviewed_by,
+            )
+        )
+
+
 def test_enabled_source_requires_complete_operational_configuration():
     approved = {
         "permission_status": "approved",
@@ -85,11 +98,32 @@ def test_field_allowlist_and_prohibited_fields_cannot_overlap():
         "javascript:alert(1)",
         "https://user:password@example.org/source",
         "not-a-url",
+        "https://example.org:bogus/source",
+        "https://example.org:99999/source",
+        "https:///missing-host",
+        "https://example.org/source?api_key=secret",
+        "https://example.org/source?api-key=secret",
+        "https://example.org/source?access_token=secret",
+        "https://example.org/source?X-API-Key=secret",
+        "https://example.org/source?password=secret",
     ],
 )
 def test_source_urls_must_be_http_urls_without_embedded_credentials(landing_url):
     with pytest.raises(ValueError, match="HTTP"):
         validate_source_registration(registration(landing_url=landing_url))
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://example.org/api?token=secret",
+        "https://example.org/api?client_secret=secret",
+        "https://example.org:invalid/api",
+    ],
+)
+def test_source_endpoint_rejects_credentials_and_invalid_ports(endpoint):
+    with pytest.raises(ValueError, match="HTTP"):
+        validate_source_registration(registration(endpoint=endpoint))
 
 
 @pytest.mark.parametrize(
